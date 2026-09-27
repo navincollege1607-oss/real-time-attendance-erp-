@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+
+{% block title %}
+Student Profile | Attendance ERP
+{% endblock %}
+
+{% block content %}
+
+<!-- PAGE HEADER -->
+<div class="page-header">
+
+    <div>
+        <h1>Student Profile</h1>
+        <p>Complete student information and recognition status</p>
+    </div>
+
+    <a
+        href="{{ url_for('students.student_list') }}"
+        class="cancel-button"
+    >
+        ← Back to Students
+    </a>
+
+</div>
+
+
+<!-- PROFILE HEADER -->
+<div class="profile-header-card">
+
+    <div class="profile-avatar">
+        {{ student["name"][0]|upper }}
+    </div>
+
+    <div class="profile-header-info">
+
+        <h2>
+            {{ student["name"] }}
+        </h2>
+
+        <p class="student-id-label">
+            Student ID:
+            <strong>{{ student["student_id"] }}</strong>
+        </p>
+
+        <span class="profile-status">
+            ● Active Student
+        </span>
+
+    </div>
+
+</div>
+
+
+<!-- PERSONAL INFORMATION -->
+<div class="profile-section">
+
+    <div class="profile-section-title">
+
+        <h2>Personal Information</h2>
+
+        <p>Basic student details</p>
+
+    </div>
+
+
+    <div class="profile-info-grid">
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Student ID
+            </span>
+
+            <span class="profile-value">
+                {{ student["student_id"] }}
+            </span>
+
+        </div>
+
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Full Name
+            </span>
+
+            <span class="profile-value">
+                {{ student["name"] }}
+            </span>
+
+        </div>
+
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Department
+            </span>
+
+            <span class="profile-value">
+                {{ student["department"] or "Not provided" }}
+            </span>
+
+        </div>
+
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Course
+            </span>
+
+            <span class="profile-value">
+                {{ student["course"] or "Not provided" }}
+            </span>
+
+        </div>
+
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Academic Year
+            </span>
+
+            <span class="profile-value">
+                {{ student["year"] or "Not provided" }}
+            </span>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- CONTACT INFORMATION -->
+<div class="profile-section">
+
+    <div class="profile-section-title">
+
+        <h2>Contact Information</h2>
+
+        <p>Student contact details</p>
+
+    </div>
+
+
+    <div class="profile-info-grid">
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Email
+            </span>
+
+            <span class="profile-value">
+                {{ student["email"] or "Not provided" }}
+            </span>
+
+        </div>
+
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Phone
+            </span>
+
+            <span class="profile-value">
+                {{ student["phone"] or "Not provided" }}
+            </span>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- FACE RECOGNITION -->
+<div class="profile-section">
+
+    <div class="profile-section-title">
+
+        <h2>Face Recognition</h2>
+
+        <p>Recognition status for attendance</p>
+
+    </div>
+
+
+    <div class="recognition-info-grid">
+
+        <div class="recognition-status-card">
+
+            <div class="recognition-icon">
+                ✓
+            </div>
+
+            <div>
+
+                <strong>
+                    Face Registered
+                </strong>
+
+                <p>
+                    Face data has been registered for this student.
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <div class="recognition-status-card">
+
+            <div class="recognition-icon">
+                ◉
+            </div>
+
+            <div>
+
+                <strong>
+                    Recognition Ready
+                </strong>
+
+                <p>
+                    The attendance system can identify this student.
+                </p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- REGISTRATION INFORMATION -->
+<div class="profile-section">
+
+    <div class="profile-section-title">
+
+        <h2>Registration Information</h2>
+
+        <p>System record information</p>
+
+    </div>
+
+
+    <div class="profile-info-grid">
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Registered On
+            </span>
+
+            <span class="profile-value">
+                {{ student["created_at"] or "Not available" }}
+            </span>
+
+        </div>
+
+
+        <div class="profile-info-item">
+
+            <span class="profile-label">
+                Account Status
+            </span>
+
+            <span class="profile-value profile-active">
+                ● Active
+            </span>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ACTIONS -->
+<div class="profile-section">
+
+    <div class="profile-section-title">
+
+        <h2>Actions</h2>
+
+        <p>Student management options</p>
+
+    </div>
+
+
+    <div style="
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+    ">
+
+        <a
+            href="{{ url_for('students.student_list') }}"
+            class="cancel-button"
+            style="text-decoration: none;"
+        >
+            ← Back to Students
+        </a>
+
+        <a
+            href="{{ url_for('attendance.recognition_page') }}"
+            class="primary-button"
+            style="text-decoration: none;"
+        >
+            ◉ Start Recognition
+        </a>
+
+    </div>
+
+</div>
+
+{% endblock %}

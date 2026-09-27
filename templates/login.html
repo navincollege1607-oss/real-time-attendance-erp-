@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Attendance ERP | Login</title>
+
+
+    <style>
+
+        /* =====================================================
+           RESET
+        ===================================================== */
+
+        * {
+            box-sizing: border-box;
+        }
+
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+
+            min-height: 100%;
+
+            font-family:
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
+                Roboto,
+                Helvetica,
+                Arial,
+                sans-serif;
+
+            color: #193536;
+        }
+
+
+        /* =====================================================
+           BACKGROUND
+        ===================================================== */
+
+        body {
+
+            min-height: 100vh;
+
+            overflow: hidden;
+
+            background:
+
+                radial-gradient(
+                    circle at 15% 20%,
+                    rgba(105, 177, 173, 0.22),
+                    transparent 32%
+                ),
+
+                radial-gradient(
+                    circle at 85% 15%,
+                    rgba(146, 198, 195, 0.25),
+                    transparent 30%
+                ),
+
+                radial-gradient(
+                    circle at 80% 85%,
+                    rgba(79, 159, 154, 0.18),
+                    transparent 35%
+                ),
+
+                linear-gradient(
+                    135deg,
+                    #e7eeee,
+                    #f3f7f7 45%,
+                    #e8f0ef
+                );
+        }
+
+
+        /* =====================================================
+           DECORATIVE BLUR ORBS
+        ===================================================== */
+
+        .orb {
+
+            position: fixed;
+
+            border-radius: 50%;
+
+            filter: blur(4px);
+
+            pointer-events: none;
+        }
+
+
+        .orb-one {
+
+            width: 280px;
+            height: 280px;
+
+            left: -100px;
+            top: 80px;
+
+            background:
+                rgba(79, 159, 154, 0.14);
+        }
+
+
+        .orb-two {
+
+            width: 340px;
+            height: 340px;
+
+            right: -120px;
+            bottom: -100px;
+
+            background:
+                rgba(89, 170, 165, 0.17);
+        }
+
+
+        /* =====================================================
+           PAGE
+        ===================================================== */
+
+        .page {
+
+            min-height: 100vh;
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            padding: 35px;
+        }
+
+
+        /* =====================================================
+           MAIN GLASS CONTAINER
+        ===================================================== */
+
+        .login-shell {
+
+            width: 100%;
+
+            max-width: 1050px;
+
+            min-height: 620px;
+
+            display: grid;
+
+            grid-template-columns:
+                1.05fr
+                0.95fr;
+
+            border-radius: 30px;
+
+            overflow: hidden;
+
+            background:
+                rgba(255, 255, 255, 0.42);
+
+            border:
+                1px solid
+                rgba(255, 255, 255, 0.75);
+
+            box-shadow:
+
+                0 30px 80px
+                rgba(50, 85, 86, 0.13),
+
+                inset 0 1px 0
+                rgba(255, 255, 255, 0.75);
+
+            backdrop-filter:
+                blur(28px);
+
+            -webkit-backdrop-filter:
+                blur(28px);
+        }
+
+
+        /* =====================================================
+           LEFT GLASS PANEL
+        ===================================================== */
+
+        .intro-panel {
+
+            position: relative;
+
+            padding: 52px;
+
+            display: flex;
+
+            flex-direction: column;
+
+            justify-content: space-between;
+
+            background:
+                linear-gradient(
+                    145deg,
+                    rgba(255,255,255,0.50),
+                    rgba(214,234,233,0.36)
+                );
+
+            border-right:
+                1px solid
+                rgba(255,255,255,0.55);
+        }
+
+
+        /* =====================================================
+           LOGO
+        ===================================================== */
+
+        .logo {
+
+            width: 64px;
+            height: 64px;
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            border-radius: 20px;
+
+            background:
+
+                linear-gradient(
+                    145deg,
+                    #5daaa5,
+                    #397f7d
+                );
+
+            color: white;
+
+            font-size: 25px;
+
+            font-weight: 700;
+
+            box-shadow:
+
+                0 12px 28px
+                rgba(57, 127, 125, 0.28),
+
+                inset 0 1px 1px
+                rgba(255,255,255,0.35);
+        }
+
+
+        /* =====================================================
+           INTRO CONTENT
+        ===================================================== */
+
+        .intro-content {
+
+            max-width: 430px;
+        }
+
+
+        .intro-content h1 {
+
+            margin: 28px 0 14px;
+
+            font-size: 42px;
+
+            line-height: 1.08;
+
+            letter-spacing: -1.5px;
+
+            font-weight: 700;
+        }
+
+
+        .intro-content h1 span {
+
+            color: #397f7d;
+        }
+
+
+        .intro-content p {
+
+            margin: 0;
+
+            max-width: 390px;
+
+            font-size: 15px;
+
+            line-height: 1.75;
+
+            color: #617778;
+        }
+
+
+        /* =====================================================
+           GLASS FEATURE WIDGETS
+        ===================================================== */
+
+        .feature-grid {
+
+            display: grid;
+
+            grid-template-columns:
+                1fr
+                1fr;
+
+            gap: 12px;
+
+            margin-top: 35px;
+        }
+
+
+        .feature {
+
+            padding: 15px;
+
+            border-radius: 17px;
+
+            background:
+                rgba(255,255,255,0.43);
+
+            border:
+                1px solid
+                rgba(255,255,255,0.65);
+
+            box-shadow:
+
+                0 8px 25px
+                rgba(57, 93, 94, 0.06);
+
+            backdrop-filter:
+                blur(15px);
+
+            -webkit-backdrop-filter:
+                blur(15px);
+        }
+
+
+        .feature-icon {
+
+            width: 34px;
+            height: 34px;
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            margin-bottom: 10px;
+
+            border-radius: 11px;
+
+            background:
+                rgba(79,159,154,0.13);
+
+            color: #397f7d;
+
+            font-size: 14px;
+
+            font-weight: 700;
+        }
+
+
+        .feature strong {
+
+            display: block;
+
+            margin-bottom: 4px;
+
+            font-size: 13px;
+        }
+
+
+        .feature span {
+
+            font-size: 11px;
+
+            color: #778889;
+        }
+
+
+        /* =====================================================
+           FOOTER
+        ===================================================== */
+
+        .intro-footer {
+
+            color: #829394;
+
+            font-size: 11px;
+        }
+
+
+        /* =====================================================
+           RIGHT LOGIN AREA
+        ===================================================== */
+
+        .login-panel {
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            padding: 50px;
+        }
+
+
+        .login-card {
+
+            width: 100%;
+
+            max-width: 360px;
+        }
+
+
+        /* =====================================================
+           LOGIN HEADER
+        ===================================================== */
+
+        .login-header {
+
+            margin-bottom: 30px;
+        }
+
+
+        .login-header h2 {
+
+            margin: 0 0 8px;
+
+            font-size: 29px;
+
+            letter-spacing: -0.7px;
+        }
+
+
+        .login-header p {
+
+            margin: 0;
+
+            color: #718586;
+
+            font-size: 14px;
+        }
+
+
+        /* =====================================================
+           FLASH MESSAGE
+        ===================================================== */
+
+        .message {
+
+            margin-bottom: 18px;
+
+            padding: 12px 14px;
+
+            border-radius: 12px;
+
+            font-size: 12px;
+
+            backdrop-filter:
+                blur(10px);
+        }
+
+
+        .message.success {
+
+            background:
+                rgba(89, 190, 145, 0.14);
+
+            color: #25795f;
+
+            border:
+                1px solid
+                rgba(89, 190, 145, 0.22);
+        }
+
+
+        .message.error {
+
+            background:
+                rgba(220, 90, 90, 0.10);
+
+            color: #a44747;
+
+            border:
+                1px solid
+                rgba(220, 90, 90, 0.16);
+        }
+
+
+        /* =====================================================
+           FORM
+        ===================================================== */
+
+        .form-group {
+
+            margin-bottom: 19px;
+        }
+
+
+        .form-group label {
+
+            display: block;
+
+            margin-bottom: 8px;
+
+            color: #3d5657;
+
+            font-size: 12px;
+
+            font-weight: 600;
+        }
+
+
+        .input {
+
+            width: 100%;
+
+            height: 50px;
+
+            padding: 0 16px;
+
+            border-radius: 14px;
+
+            outline: none;
+
+            border:
+                1px solid
+                rgba(100,130,130,0.18);
+
+            background:
+                rgba(255,255,255,0.57);
+
+            color: #193536;
+
+            font-size: 13px;
+
+            box-shadow:
+                inset 0 1px 2px
+                rgba(40,70,70,0.025);
+
+            backdrop-filter:
+                blur(15px);
+
+            -webkit-backdrop-filter:
+                blur(15px);
+
+            transition:
+                border-color .2s,
+                box-shadow .2s,
+                background .2s;
+        }
+
+
+        .input::placeholder {
+
+            color: #9aa9a9;
+        }
+
+
+        .input:focus {
+
+            background:
+                rgba(255,255,255,0.75);
+
+            border-color:
+                rgba(65,143,139,0.55);
+
+            box-shadow:
+
+                0 0 0 4px
+                rgba(79,159,154,0.09);
+        }
+
+
+        /* =====================================================
+           LOGIN BUTTON
+        ===================================================== */
+
+        .login-button {
+
+            width: 100%;
+
+            height: 50px;
+
+            margin-top: 7px;
+
+            border: none;
+
+            border-radius: 14px;
+
+            cursor: pointer;
+
+            color: white;
+
+            font-size: 13px;
+
+            font-weight: 650;
+
+            background:
+
+                linear-gradient(
+                    135deg,
+                    #5aa7a2,
+                    #397f7d
+                );
+
+            box-shadow:
+
+                0 12px 25px
+                rgba(57,127,125,0.20),
+
+                inset 0 1px 1px
+                rgba(255,255,255,0.25);
+
+            transition:
+                transform .2s,
+                box-shadow .2s,
+                filter .2s;
+        }
+
+
+        .login-button:hover {
+
+            transform:
+                translateY(-1px);
+
+            filter:
+                brightness(1.04);
+
+            box-shadow:
+
+                0 15px 30px
+                rgba(57,127,125,0.25);
+        }
+
+
+        .login-button:active {
+
+            transform:
+                translateY(0);
+        }
+
+
+        /* =====================================================
+           REGISTER
+        ===================================================== */
+
+        .register {
+
+            margin-top: 23px;
+
+            text-align: center;
+
+            color: #7a8b8c;
+
+            font-size: 12px;
+        }
+
+
+        .register a {
+
+            color: #397f7d;
+
+            font-weight: 700;
+
+            text-decoration: none;
+        }
+
+
+        .register a:hover {
+
+            text-decoration: underline;
+        }
+
+
+        /* =====================================================
+           SECURITY WIDGET
+        ===================================================== */
+
+        .security {
+
+            margin-top: 28px;
+
+            padding: 13px 15px;
+
+            display: flex;
+
+            align-items: center;
+
+            gap: 10px;
+
+            border-radius: 14px;
+
+            background:
+                rgba(255,255,255,0.35);
+
+            border:
+                1px solid
+                rgba(255,255,255,0.58);
+
+            color: #829293;
+
+            font-size: 10px;
+
+            line-height: 1.45;
+        }
+
+
+        .security-icon {
+
+            width: 28px;
+            height: 28px;
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            flex-shrink: 0;
+
+            border-radius: 9px;
+
+            background:
+                rgba(79,159,154,0.12);
+
+            color: #397f7d;
+        }
+
+
+        /* =====================================================
+           RESPONSIVE
+        ===================================================== */
+
+        @media (max-width: 850px) {
+
+            body {
+                overflow: auto;
+            }
+
+
+            .page {
+
+                padding: 20px;
+            }
+
+
+            .login-shell {
+
+                max-width: 500px;
+
+                grid-template-columns: 1fr;
+            }
+
+
+            .intro-panel {
+
+                padding: 38px;
+
+                min-height: 350px;
+
+                border-right: none;
+
+                border-bottom:
+                    1px solid
+                    rgba(255,255,255,0.55);
+            }
+
+
+            .intro-content h1 {
+
+                font-size: 34px;
+            }
+
+
+            .feature-grid {
+
+                display: none;
+            }
+
+
+            .login-panel {
+
+                padding: 40px 30px;
+            }
+
+        }
+
+
+        @media (max-width: 500px) {
+
+            .page {
+
+                padding: 12px;
+            }
+
+
+            .login-shell {
+
+                border-radius: 22px;
+            }
+
+
+            .intro-panel {
+
+                padding: 30px;
+            }
+
+
+            .login-panel {
+
+                padding: 30px 22px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+    <!-- Decorative background -->
+
+    <div class="orb orb-one"></div>
+
+    <div class="orb orb-two"></div>
+
+
+    <main class="page">
+
+
+        <div class="login-shell">
+
+
+            <!-- =================================================
+                 LEFT SIDE
+            ================================================== -->
+
+            <section class="intro-panel">
+
+
+                <div class="intro-content">
+
+
+                    <div class="logo">
+                        A
+                    </div>
+
+
+                    <h1>
+                        Attendance
+                        <br>
+                        <span>ERP.</span>
+                    </h1>
+
+
+                    <p>
+
+                        Your centralized student attendance
+                        platform for real-time face recognition,
+                        attendance tracking and ERP management.
+
+                    </p>
+
+
+                    <div class="feature-grid">
+
+
+                        <div class="feature">
+
+                            <div class="feature-icon">
+                                ◉
+                            </div>
+
+                            <strong>
+                                Face Recognition
+                            </strong>
+
+                            <span>
+                                Real-time identification
+                            </span>
+
+                        </div>
+
+
+                        <div class="feature">
+
+                            <div class="feature-icon">
+                                ✓
+                            </div>
+
+                            <strong>
+                                Attendance
+                            </strong>
+
+                            <span>
+                                Automated records
+                            </span>
+
+                        </div>
+
+
+                        <div class="feature">
+
+                            <div class="feature-icon">
+                                ▣
+                            </div>
+
+                            <strong>
+                                Student ERP
+                            </strong>
+
+                            <span>
+                                Centralized information
+                            </span>
+
+                        </div>
+
+
+                        <div class="feature">
+
+                            <div class="feature-icon">
+                                ◌
+                            </div>
+
+                            <strong>
+                                Secure Access
+                            </strong>
+
+                            <span>
+                                Role-based accounts
+                            </span>
+
+                        </div>
+
+
+                    </div>
+
+
+                </div>
+
+
+                <div class="intro-footer">
+
+                    Real-Time Attendance System
+                    &nbsp;·&nbsp;
+                    Student ERP Portal
+
+                </div>
+
+
+            </section>
+
+
+            <!-- =================================================
+                 RIGHT SIDE
+            ================================================== -->
+
+            <section class="login-panel">
+
+
+                <div class="login-card">
+
+
+                    <div class="login-header">
+
+                        <h2>
+                            Welcome back
+                        </h2>
+
+                        <p>
+                            Sign in to continue to your dashboard
+                        </p>
+
+                    </div>
+
+
+                    <!-- FLASH MESSAGES -->
+
+                    {% with messages = get_flashed_messages(
+                        with_categories=true
+                    ) %}
+
+                        {% if messages %}
+
+                            {% for category, message in messages %}
+
+                                <div
+                                    class="message {{ category }}"
+                                >
+                                    {{ message }}
+                                </div>
+
+                            {% endfor %}
+
+                        {% endif %}
+
+                    {% endwith %}
+
+
+                    <!-- LOGIN FORM -->
+
+                    <form
+                        method="POST"
+                        action="{{ url_for('auth.login') }}"
+                    >
+
+
+                        <div class="form-group">
+
+                            <label for="username">
+                                Username
+                            </label>
+
+                            <input
+                                class="input"
+                                type="text"
+                                id="username"
+                                name="username"
+                                placeholder="Enter your username"
+                                autocomplete="username"
+                                required
+                            >
+
+                        </div>
+
+
+                        <div class="form-group">
+
+                            <label for="password">
+                                Password
+                            </label>
+
+                            <input
+                                class="input"
+                                type="password"
+                                id="password"
+                                name="password"
+                                placeholder="Enter your password"
+                                autocomplete="current-password"
+                                required
+                            >
+
+                        </div>
+
+
+                        <button
+                            class="login-button"
+                            type="submit"
+                        >
+                            Sign In
+                        </button>
+
+
+                    </form>
+
+
+                    <!-- REGISTER -->
+
+                    <div class="register">
+
+                        New student?
+
+                        <a
+                            href="{{ url_for('auth.register') }}"
+                        >
+                            Create account
+                        </a>
+
+                    </div>
+
+
+                    <!-- SECURITY -->
+
+                    <div class="security">
+
+                        <div class="security-icon">
+                            ✓
+                        </div>
+
+                        <div>
+
+                            Secure Attendance ERP Portal.
+                            <br>
+                            Authorized users only.
+
+                        </div>
+
+                    </div>
+
+
+                </div>
+
+
+            </section>
+
+
+        </div>
+
+
+    </main>
+
+
+</body>
+
+</html>

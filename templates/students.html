@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}
+Students | Attendance ERP
+{% endblock %}
+
+{% block content %}
+
+<!-- PAGE HEADER -->
+<div class="page-header">
+
+    <div>
+        <h1>Students</h1>
+        <p>Manage registered students</p>
+    </div>
+
+    <a
+        href="{{ url_for('students.add_student') }}"
+        class="primary-button"
+    >
+        + Add Student
+    </a>
+
+</div>
+
+
+<!-- STUDENT SUMMARY -->
+<div class="stats-grid">
+
+    <div class="stat-card">
+
+        <h3>Total Students</h3>
+
+        <div class="stat-value">
+            {{ students|length }}
+        </div>
+
+        <p>Registered in the system</p>
+
+    </div>
+
+
+    <div class="stat-card">
+
+        <h3>Face Recognition</h3>
+
+        <div class="stat-value" style="font-size: 22px;">
+            READY
+        </div>
+
+        <p>Recognition system available</p>
+
+    </div>
+
+</div>
+
+
+<!-- STUDENT LIST -->
+<div class="dashboard-section">
+
+    <div style="
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 18px;
+        gap: 15px;
+        flex-wrap: wrap;
+    ">
+
+        <div>
+
+            <h2 style="margin-bottom: 5px;">
+                Registered Students
+            </h2>
+
+            <p style="margin: 0; color: #666;">
+                Student information stored in the attendance database.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    {% if students %}
+
+    <div class="student-table-card">
+
+        <table class="student-table">
+
+            <thead>
+
+                <tr>
+
+                    <th>Student ID</th>
+
+                    <th>Name</th>
+
+                    <th>Department</th>
+
+                    <th>Course</th>
+
+                    <th>Year</th>
+
+                    <th>Email</th>
+
+                    <th>Action</th>
+
+                </tr>
+
+            </thead>
+
+
+            <tbody>
+
+                {% for student in students %}
+
+                <tr>
+
+                    <td>
+                        <strong>
+                            {{ student["student_id"] }}
+                        </strong>
+                    </td>
+
+                    <td>
+                        {{ student["name"] }}
+                    </td>
+
+                    <td>
+                        {{ student["department"] or "-" }}
+                    </td>
+
+                    <td>
+                        {{ student["course"] or "-" }}
+                    </td>
+
+                    <td>
+                        {{ student["year"] or "-" }}
+                    </td>
+
+                    <td>
+                        {{ student["email"] or "-" }}
+                    </td>
+
+                    <td>
+
+                        <a
+                            href="{{ url_for(
+                                'students.student_profile',
+                                student_id=student['student_id']
+                            ) }}"
+                            class="view-button"
+                        >
+                            View Profile
+                        </a>
+
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    {% else %}
+
+    <!-- EMPTY STATE -->
+
+    <div class="student-empty">
+
+        <div class="empty-icon">
+            👨‍🎓
+        </div>
+
+        <h2>
+            No Students Registered
+        </h2>
+
+        <p>
+            No student records are currently available.
+        </p>
+
+        <a
+            href="{{ url_for('students.add_student') }}"
+            class="primary-button"
+            style="display: inline-block; margin-top: 15px;"
+        >
+            + Register Student
+        </a>
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

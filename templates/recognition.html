@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block title %}
+Face Recognition | Attendance ERP
+{% endblock %}
+
+{% block content %}
+
+<!-- PAGE HEADER -->
+<div class="page-header">
+
+    <div>
+        <h1>Face Recognition</h1>
+        <p>Real-time face recognition and attendance</p>
+    </div>
+
+    <span class="status-badge">
+        ● System Ready
+    </span>
+
+</div>
+
+
+<!-- MAIN RECOGNITION CARD -->
+<div class="recognition-main-card">
+
+    <div class="recognition-main-icon">
+        ◉
+    </div>
+
+    <h2>
+        Live Face Recognition
+    </h2>
+
+    <p class="recognition-description">
+        Start the real-time recognition system to detect registered
+        students and automatically mark their attendance.
+    </p>
+
+
+    <!-- AI TECHNOLOGY -->
+    <div class="ai-system-card">
+
+        <div class="ai-system-title">
+            AI Recognition Pipeline
+        </div>
+
+        <div class="ai-system-items">
+
+            <div class="ai-item">
+                <span class="ai-icon">◉</span>
+                <div>
+                    <strong>Face Detection</strong>
+                    <small>MediaPipe</small>
+                </div>
+            </div>
+
+            <div class="ai-item">
+                <span class="ai-icon">◆</span>
+                <div>
+                    <strong>Face Recognition</strong>
+                    <small>SFace</small>
+                </div>
+            </div>
+
+            <div class="ai-item">
+                <span class="ai-icon">✓</span>
+                <div>
+                    <strong>Liveness Detection</strong>
+                    <small>Blink + Movement</small>
+                </div>
+            </div>
+
+            <div class="ai-item">
+                <span class="ai-icon">▣</span>
+                <div>
+                    <strong>Attendance</strong>
+                    <small>SQLite Database</small>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- START BUTTON -->
+    <button
+        id="startButton"
+        class="primary-button recognition-start-button"
+        onclick="startRecognition()"
+    >
+        ◉ Start Face Recognition
+    </button>
+
+
+    <!-- STATUS -->
+    <div
+        id="status"
+        class="recognition-status"
+    >
+        <span class="status-dot"></span>
+        System ready — click the button to launch recognition.
+    </div>
+
+
+    <div class="recognition-note">
+        The recognition camera will open in a separate desktop window.
+    </div>
+
+</div>
+
+
+<!-- HOW IT WORKS -->
+<div class="dashboard-section">
+
+    <h2>How It Works</h2>
+
+    <div class="recognition-steps">
+
+        <div class="recognition-step">
+
+            <div class="step-number">
+                1
+            </div>
+
+            <div>
+                <strong>Start Recognition</strong>
+                <p>
+                    Launch the real-time camera recognition system.
+                </p>
+            </div>
+
+        </div>
+
+
+        <div class="recognition-step">
+
+            <div class="step-number">
+                2
+            </div>
+
+            <div>
+                <strong>Detect & Verify</strong>
+                <p>
+                    The system detects a face and verifies the person
+                    using face recognition and liveness detection.
+                </p>
+            </div>
+
+        </div>
+
+
+        <div class="recognition-step">
+
+            <div class="step-number">
+                3
+            </div>
+
+            <div>
+                <strong>Mark Attendance</strong>
+                <p>
+                    Once the student is verified, attendance is recorded
+                    in the database.
+                </p>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+function startRecognition() {
+
+    const button =
+        document.getElementById("startButton");
+
+    const status =
+        document.getElementById("status");
+
+
+    button.disabled = true;
+
+    button.innerText =
+        "Starting Recognition...";
+
+
+    status.innerHTML =
+        '<span class="status-dot"></span>' +
+        'Launching face recognition system...';
+
+
+    fetch(
+        "{{ url_for('attendance.start_recognition') }}",
+        {
+            method: "POST"
+        }
+    )
+
+    .then(response => response.json())
+
+    .then(data => {
+
+        if (data.success) {
+
+            status.innerHTML =
+                '<span class="status-dot"></span>' +
+                'Recognition started — check the camera window.';
+
+            button.innerText =
+                "Recognition Running";
+
+        }
+
+        else {
+
+            status.innerHTML =
+                '<span class="status-dot error"></span>' +
+                data.message;
+
+            button.disabled = false;
+
+            button.innerText =
+                "◉ Start Face Recognition";
+
+        }
+
+    })
+
+    .catch(error => {
+
+        console.error(error);
+
+        status.innerHTML =
+            '<span class="status-dot error"></span>' +
+            'Could not start face recognition.';
+
+        button.disabled = false;
+
+        button.innerText =
+            "◉ Start Face Recognition";
+
+    });
+
+}
+
+</script>
+
+{% endblock %}

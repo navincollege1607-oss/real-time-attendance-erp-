@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+        {% if is_student %}
+            My Attendance
+        {% else %}
+            Attendance Records
+        {% endif %}
+        | Attendance ERP
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+
+    <style>
+
+        .attendance-header {
+            margin-bottom: 25px;
+        }
+
+        .attendance-header h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+        }
+
+        .attendance-header p {
+            margin: 0;
+            color: #667085;
+        }
+
+        .date-card {
+            background: white;
+            border-radius: 16px;
+            padding: 22px;
+            margin-bottom: 20px;
+
+            box-shadow:
+                0 8px 25px
+                rgba(20, 40, 80, 0.07);
+        }
+
+        .date-form {
+            display: flex;
+            align-items: end;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .date-field {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .date-field label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #344054;
+        }
+
+        .date-field input {
+            width: 190px;
+            padding: 11px 13px;
+
+            border: 1px solid #d0d5dd;
+            border-radius: 9px;
+
+            font-size: 14px;
+            outline: none;
+            background: #ffffff;
+        }
+
+        .date-field input:focus {
+            border-color: #315efb;
+
+            box-shadow:
+                0 0 0 3px
+                rgba(49, 94, 251, 0.10);
+        }
+
+        .view-button {
+            padding: 11px 18px;
+
+            border: none;
+            border-radius: 9px;
+
+            background: #315efb;
+            color: white;
+
+            font-size: 14px;
+            font-weight: 600;
+
+            cursor: pointer;
+        }
+
+        .view-button:hover {
+            background: #254edb;
+        }
+
+        .selected-date {
+            margin-top: 16px;
+
+            font-size: 14px;
+            color: #667085;
+        }
+
+        .selected-date strong {
+            color: #172033;
+        }
+
+        .attendance-card {
+            background: white;
+            border-radius: 16px;
+            padding: 22px;
+
+            box-shadow:
+                0 8px 25px
+                rgba(20, 40, 80, 0.07);
+
+            overflow-x: auto;
+        }
+
+        .attendance-card h2 {
+            margin: 0 0 18px;
+            font-size: 19px;
+        }
+
+        .attendance-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .attendance-table th,
+        .attendance-table td {
+            text-align: left;
+
+            padding: 13px 10px;
+
+            border-bottom:
+                1px solid #edf0f5;
+
+            font-size: 14px;
+        }
+
+        .attendance-table th {
+            color: #667085;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .present-badge {
+            display: inline-block;
+
+            padding: 5px 10px;
+
+            border-radius: 20px;
+
+            background: #e8f7ee;
+            color: #16834a;
+
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .absent-badge {
+            display: inline-block;
+
+            padding: 5px 10px;
+
+            border-radius: 20px;
+
+            background: #fef3f2;
+            color: #b42318;
+
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .empty-state {
+            padding: 35px 20px;
+
+            text-align: center;
+
+            color: #667085;
+
+            background: #f8fafc;
+
+            border-radius: 12px;
+        }
+
+        .error-state {
+            padding: 15px;
+
+            margin-top: 15px;
+
+            border-radius: 10px;
+
+            background: #fef3f2;
+
+            color: #b42318;
+
+            font-size: 14px;
+        }
+
+        .student-id-label {
+            margin-bottom: 15px;
+
+            padding: 12px 15px;
+
+            background: #f7f9fc;
+
+            border-radius: 10px;
+
+            color: #667085;
+
+            font-size: 14px;
+        }
+
+        .student-id-label strong {
+            color: #172033;
+        }
+
+        @media (max-width: 600px) {
+
+            .date-form {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
+            .date-field input {
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .view-button {
+                width: 100%;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+    <header class="topbar">
+
+        <div class="brand">
+            Attendance ERP
+        </div>
+
+        <div class="system-status">
+
+            {% if is_student %}
+                Student Portal
+            {% else %}
+                Admin Portal
+            {% endif %}
+
+        </div>
+
+    </header>
+
+
+    <div class="layout">
+
+
+        <!-- =================================================
+             SIDEBAR
+        ================================================== -->
+
+        <aside class="sidebar">
+
+            {% if is_student %}
+
+                <a
+                    href="{{ url_for('auth.student_dashboard') }}"
+                    class="nav-item"
+                >
+                    Dashboard
+                </a>
+
+                <a
+                    href="{{ url_for('attendance.attendance_records') }}"
+                    class="nav-item"
+                >
+                    My Attendance
+                </a>
+
+            {% else %}
+
+                <a
+                    href="{{ url_for('attendance.attendance_home') }}"
+                    class="nav-item"
+                >
+                    Dashboard
+                </a>
+
+                <a
+                    href="{{ url_for('students.student_list') }}"
+                    class="nav-item"
+                >
+                    Students
+                </a>
+
+                <a
+                    href="{{ url_for('attendance.attendance_records') }}"
+                    class="nav-item"
+                >
+                    Attendance
+                </a>
+
+                <a
+                    href="{{ url_for('attendance.recognition_page') }}"
+                    class="nav-item"
+                >
+                    Face Recognition
+                </a>
+
+            {% endif %}
+
+
+            <a
+                href="{{ url_for('auth.logout') }}"
+                class="nav-item"
+            >
+                Logout
+            </a>
+
+        </aside>
+
+
+        <!-- =================================================
+             MAIN CONTENT
+        ================================================== -->
+
+        <main class="content">
+
+
+            <div class="attendance-header">
+
+                <h1>
+
+                    {% if is_student %}
+                        My Attendance
+                    {% else %}
+                        Attendance Records
+                    {% endif %}
+
+                </h1>
+
+                <p>
+
+                    {% if is_student %}
+                        View your attendance records by selecting a date.
+                    {% else %}
+                        View attendance records for a selected date.
+                    {% endif %}
+
+                </p>
+
+            </div>
+
+
+            <!-- =================================================
+                 DATE SELECTOR
+            ================================================== -->
+
+            <div class="date-card">
+
+                {% if is_student and student_id %}
+
+                <div class="student-id-label">
+
+                    Logged-in Student ID:
+
+                    <strong>
+                        {{ student_id }}
+                    </strong>
+
+                </div>
+
+                {% endif %}
+
+
+                <form
+                    method="GET"
+                    action="{{ url_for('attendance.attendance_records') }}"
+                    class="date-form"
+                >
+
+                    <div class="date-field">
+
+                        <label for="selected_date">
+                            Select Date
+                        </label>
+
+                        <input
+                            type="date"
+                            id="selected_date"
+                            name="selected_date"
+                            value="{{ selected_date }}"
+                            required
+                        >
+
+                    </div>
+
+
+                    <button
+                        type="submit"
+                        class="view-button"
+                    >
+                        View Attendance
+                    </button>
+
+                </form>
+
+
+                <div class="selected-date">
+
+                    Showing attendance for:
+
+                    <strong>
+                        {{ selected_date }}
+                    </strong>
+
+                </div>
+
+
+                {% if error %}
+
+                <div class="error-state">
+                    {{ error }}
+                </div>
+
+                {% endif %}
+
+            </div>
+
+
+            <!-- =================================================
+                 ATTENDANCE RESULTS
+            ================================================== -->
+
+            <div class="attendance-card">
+
+                <h2>
+
+                    {% if is_student %}
+                        My Attendance Records
+                    {% else %}
+                        Attendance Records
+                    {% endif %}
+
+                </h2>
+
+
+                {% if records %}
+
+                <table class="attendance-table">
+
+                    <thead>
+
+                        <tr>
+
+                            {% if not is_student %}
+
+                            <th>
+                                Student ID
+                            </th>
+
+                            <th>
+                                Student Name
+                            </th>
+
+                            <th>
+                                Department
+                            </th>
+
+                            {% endif %}
+
+                            <th>
+                                Date
+                            </th>
+
+                            <th>
+                                Time
+                            </th>
+
+                            <th>
+                                Session
+                            </th>
+
+                            <th>
+                                Status
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {% for record in records %}
+
+                        <tr>
+
+
+                            {% if not is_student %}
+
+                            <td>
+                                {{ record["student_id"] }}
+                            </td>
+
+                            <td>
+                                {{ record["name"] or "Unknown" }}
+                            </td>
+
+                            <td>
+                                {{ record["department"] or "Not available" }}
+                            </td>
+
+                            {% endif %}
+
+
+                            <td>
+                                {{ record["date"] }}
+                            </td>
+
+                            <td>
+                                {{ record["time"] }}
+                            </td>
+
+                            <td>
+                                {{ record["session"] or "General" }}
+                            </td>
+
+                            <td>
+
+                                {% if record["status"] == "Present" %}
+
+                                <span class="present-badge">
+                                    Present
+                                </span>
+
+                                {% elif record["status"] == "Absent" %}
+
+                                <span class="absent-badge">
+                                    Absent
+                                </span>
+
+                                {% else %}
+
+                                {{ record["status"] }}
+
+                                {% endif %}
+
+                            </td>
+
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+
+                {% else %}
+
+                <div class="empty-state">
+
+                    {% if is_student %}
+
+                        No attendance record found for
+                        <strong>
+                            {{ selected_date }}
+                        </strong>.
+
+                    {% else %}
+
+                        No attendance records found for
+                        <strong>
+                            {{ selected_date }}
+                        </strong>.
+
+                    {% endif %}
+
+                </div>
+
+                {% endif %}
+
+            </div>
+
+
+        </main>
+
+    </div>
+
+</body>
+
+</html>

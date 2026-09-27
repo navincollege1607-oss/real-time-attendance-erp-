@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Student Dashboard | Attendance ERP</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+
+    <style>
+
+        .student-header {
+            margin-bottom: 25px;
+        }
+
+        .student-header h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+        }
+
+        .student-header p {
+            margin: 0;
+            color: #667085;
+        }
+
+        .student-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(4, 1fr);
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow:
+                0 8px 25px
+                rgba(20, 40, 80, 0.07);
+        }
+
+        .stat-title {
+            font-size: 14px;
+            color: #667085;
+            margin-bottom: 10px;
+        }
+
+        .stat-value {
+            font-size: 30px;
+            font-weight: 700;
+            color: #172033;
+        }
+
+        .stat-small {
+            margin-top: 7px;
+            font-size: 13px;
+            color: #667085;
+        }
+
+        .dashboard-columns {
+            display: grid;
+            grid-template-columns:
+                1.4fr 1fr;
+            gap: 20px;
+        }
+
+        .dashboard-card {
+            background: white;
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow:
+                0 8px 25px
+                rgba(20, 40, 80, 0.07);
+            margin-bottom: 20px;
+        }
+
+        .dashboard-card h2 {
+            margin: 0 0 18px;
+            font-size: 19px;
+        }
+
+        .student-info {
+            display: grid;
+            grid-template-columns:
+                1fr 1fr;
+            gap: 15px;
+        }
+
+        .info-box {
+            background: #f7f9fc;
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .info-label {
+            font-size: 12px;
+            color: #667085;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .attendance-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .attendance-table th,
+        .attendance-table td {
+            text-align: left;
+            padding: 12px 8px;
+            border-bottom:
+                1px solid #edf0f5;
+            font-size: 14px;
+        }
+
+        .attendance-table th {
+            color: #667085;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .present-badge {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 20px;
+            background: #e8f7ee;
+            color: #16834a;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .empty-state {
+            padding: 25px;
+            text-align: center;
+            color: #667085;
+            background: #f8fafc;
+            border-radius: 12px;
+        }
+
+        .session-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .session-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 13px 15px;
+            background: #f7f9fc;
+            border-radius: 10px;
+        }
+
+        .session-name {
+            font-weight: 600;
+            color: #172033;
+        }
+
+        .session-count {
+            font-size: 13px;
+            color: #667085;
+        }
+
+        .action-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .dashboard-button {
+            display: inline-block;
+            padding: 11px 16px;
+            border-radius: 9px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            background: #315efb;
+            color: white;
+        }
+
+        .dashboard-button.secondary {
+            background: #eef2ff;
+            color: #315efb;
+        }
+
+        @media (max-width: 1000px) {
+
+            .student-grid {
+                grid-template-columns:
+                    repeat(2, 1fr);
+            }
+
+            .dashboard-columns {
+                grid-template-columns: 1fr;
+            }
+
+        }
+
+        @media (max-width: 600px) {
+
+            .student-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .student-info {
+                grid-template-columns: 1fr;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+    <header class="topbar">
+
+        <div class="brand">
+            Attendance ERP
+        </div>
+
+        <div class="system-status">
+            Student Portal
+        </div>
+
+    </header>
+
+
+    <div class="layout">
+
+
+        <!-- =================================================
+             SIDEBAR
+        ================================================== -->
+
+        <aside class="sidebar">
+
+            <a
+                href="{{ url_for('auth.student_dashboard') }}"
+                class="nav-item"
+            >
+                Dashboard
+            </a>
+
+            <a
+                href="{{ url_for('attendance.attendance_records') }}"
+                class="nav-item"
+            >
+                My Attendance
+            </a>
+
+            <a
+                href="{{ url_for('auth.logout') }}"
+                class="nav-item"
+            >
+                Logout
+            </a>
+
+        </aside>
+
+
+        <!-- =================================================
+             MAIN CONTENT
+        ================================================== -->
+
+        <main class="content">
+
+
+            <div class="student-header">
+
+                <h1>
+                    Welcome, {{ student["name"] }}
+                </h1>
+
+                <p>
+                    Here is your attendance overview.
+                </p>
+
+            </div>
+
+
+            <!-- =================================================
+                 STAT CARDS
+            ================================================== -->
+
+            <div class="student-grid">
+
+
+                <div class="stat-card">
+
+                    <div class="stat-title">
+                        Attendance Rate
+                    </div>
+
+                    <div class="stat-value">
+                        {{ attendance_percentage }}%
+                    </div>
+
+                    <div class="stat-small">
+                        Based on recorded attendance days
+                    </div>
+
+                </div>
+
+
+                <div class="stat-card">
+
+                    <div class="stat-title">
+                        Present Records
+                    </div>
+
+                    <div class="stat-value">
+                        {{ present_count }}
+                    </div>
+
+                    <div class="stat-small">
+                        Total recorded present entries
+                    </div>
+
+                </div>
+
+
+                <div class="stat-card">
+
+                    <div class="stat-title">
+                        Present Today
+                    </div>
+
+                    <div class="stat-value">
+                        {{ present_today }}
+                    </div>
+
+                    <div class="stat-small">
+                        Attendance entries today
+                    </div>
+
+                </div>
+
+
+                <div class="stat-card">
+
+                    <div class="stat-title">
+                        Recorded Class Days
+                    </div>
+
+                    <div class="stat-value">
+                        {{ recorded_class_days }}
+                    </div>
+
+                    <div class="stat-small">
+                        Days with attendance data
+                    </div>
+
+                </div>
+
+
+            </div>
+
+
+            <div class="dashboard-columns">
+
+
+                <!-- =================================================
+                     LEFT COLUMN
+                ================================================== -->
+
+                <div>
+
+
+                    <!-- STUDENT INFORMATION -->
+
+                    <div class="dashboard-card">
+
+                        <h2>
+                            Student Information
+                        </h2>
+
+
+                        <div class="student-info">
+
+
+                            <div class="info-box">
+
+                                <div class="info-label">
+                                    Student ID
+                                </div>
+
+                                <div class="info-value">
+                                    {{ student["student_id"] }}
+                                </div>
+
+                            </div>
+
+
+                            <div class="info-box">
+
+                                <div class="info-label">
+                                    Name
+                                </div>
+
+                                <div class="info-value">
+                                    {{ student["name"] }}
+                                </div>
+
+                            </div>
+
+
+                            <div class="info-box">
+
+                                <div class="info-label">
+                                    Department
+                                </div>
+
+                                <div class="info-value">
+                                    {{ student["department"] or "Not available" }}
+                                </div>
+
+                            </div>
+
+
+                            <div class="info-box">
+
+                                <div class="info-label">
+                                    Course
+                                </div>
+
+                                <div class="info-value">
+                                    {{ student["course"] or "Not available" }}
+                                </div>
+
+                            </div>
+
+
+                            <div class="info-box">
+
+                                <div class="info-label">
+                                    Year
+                                </div>
+
+                                <div class="info-value">
+                                    {{ student["year"] or "Not available" }}
+                                </div>
+
+                            </div>
+
+
+                            <div class="info-box">
+
+                                <div class="info-label">
+                                    Email
+                                </div>
+
+                                <div class="info-value">
+                                    {{ student["email"] or "Not available" }}
+                                </div>
+
+                            </div>
+
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- RECENT ATTENDANCE -->
+
+                    <div class="dashboard-card">
+
+                        <h2>
+                            Recent Attendance
+                        </h2>
+
+
+                        {% if recent_attendance %}
+
+                        <table class="attendance-table">
+
+                            <thead>
+
+                                <tr>
+
+                                    <th>
+                                        Date
+                                    </th>
+
+                                    <th>
+                                        Time
+                                    </th>
+
+                                    <th>
+                                        Session
+                                    </th>
+
+                                    <th>
+                                        Status
+                                    </th>
+
+                                </tr>
+
+                            </thead>
+
+
+                            <tbody>
+
+                                {% for record in recent_attendance %}
+
+                                <tr>
+
+                                    <td>
+                                        {{ record["date"] }}
+                                    </td>
+
+                                    <td>
+                                        {{ record["time"] }}
+                                    </td>
+
+                                    <td>
+                                        {{ record["session"] or "General" }}
+                                    </td>
+
+                                    <td>
+
+                                        {% if record["status"] == "Present" %}
+
+                                        <span class="present-badge">
+                                            Present
+                                        </span>
+
+                                        {% else %}
+
+                                        {{ record["status"] }}
+
+                                        {% endif %}
+
+                                    </td>
+
+                                </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                        {% else %}
+
+                        <div class="empty-state">
+
+                            No attendance records found yet.
+
+                        </div>
+
+                        {% endif %}
+
+                    </div>
+
+
+                </div>
+
+
+                <!-- =================================================
+                     RIGHT COLUMN
+                ================================================== -->
+
+                <div>
+
+
+                    <!-- SESSION ATTENDANCE -->
+
+                    <div class="dashboard-card">
+
+                        <h2>
+                            Lecture / Session Attendance
+                        </h2>
+
+
+                        {% if session_attendance %}
+
+                        <div class="session-list">
+
+                            {% for item in session_attendance %}
+
+                            <div class="session-item">
+
+                                <div class="session-name">
+                                    {{ item["session"] }}
+                                </div>
+
+                                <div class="session-count">
+                                    {{ item["attended"] }}
+                                    attended
+                                </div>
+
+                            </div>
+
+                            {% endfor %}
+
+                        </div>
+
+                        {% else %}
+
+                        <div class="empty-state">
+
+                            No session attendance data available.
+
+                        </div>
+
+                        {% endif %}
+
+                    </div>
+
+
+                    <!-- QUICK ACTIONS -->
+
+                    <div class="dashboard-card">
+
+                        <h2>
+                            Quick Actions
+                        </h2>
+
+                        <div class="action-row">
+
+                            <a
+                                href="{{ url_for('attendance.attendance_records') }}"
+                                class="dashboard-button"
+                            >
+                                View My Attendance
+                            </a>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- SCHEDULE PLACEHOLDER -->
+
+                    <div class="dashboard-card">
+
+                        <h2>
+                            Today's Schedule
+                        </h2>
+
+                        <div class="empty-state">
+
+                            Class schedule will appear here
+                            once the schedule module is added.
+
+                        </div>
+
+                    </div>
+
+
+                </div>
+
+
+            </div>
+
+
+        </main>
+
+    </div>
+
+
+</body>
+
+</html>

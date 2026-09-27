@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Add Student | Attendance ERP</title>
+
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+
+        body {
+
+            margin: 0;
+
+            min-height: 100vh;
+
+            font-family:
+                Arial,
+                Helvetica,
+                sans-serif;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    #eef4ff,
+                    #f8fbff
+                );
+
+            color: #172033;
+        }
+
+
+        .page {
+
+            width: 100%;
+
+            max-width: 1100px;
+
+            margin: auto;
+
+            padding:
+                30px
+                20px
+                50px;
+        }
+
+
+        .header {
+
+            margin-bottom: 25px;
+        }
+
+
+        .header h1 {
+
+            margin:
+                0
+                0
+                7px;
+
+            font-size: 30px;
+        }
+
+
+        .header p {
+
+            margin: 0;
+
+            color: #667085;
+        }
+
+
+        .layout {
+
+            display: grid;
+
+            grid-template-columns:
+                1fr
+                1fr;
+
+            gap: 25px;
+        }
+
+
+        .card {
+
+            background: white;
+
+            border-radius: 20px;
+
+            padding: 25px;
+
+            box-shadow:
+                0
+                10px
+                35px
+                rgba(
+                    20,
+                    40,
+                    80,
+                    0.08
+                );
+        }
+
+
+        .card-title {
+
+            font-size: 20px;
+
+            font-weight: 700;
+
+            margin-bottom: 20px;
+        }
+
+
+        .field {
+
+            margin-bottom: 15px;
+        }
+
+
+        .field label {
+
+            display: block;
+
+            font-size: 14px;
+
+            font-weight: 600;
+
+            margin-bottom: 7px;
+        }
+
+
+        .field input,
+        .field select {
+
+            width: 100%;
+
+            padding:
+                12px
+                13px;
+
+            border:
+                1px
+                solid
+                #d9e0ec;
+
+            border-radius: 10px;
+
+            font-size: 15px;
+
+            outline: none;
+        }
+
+
+        .field input:focus,
+        .field select:focus {
+
+            border-color:
+                #4f7cff;
+        }
+
+
+        /* =========================================
+           STUDENT LOGIN ACCOUNT
+           ========================================= */
+
+        .account-section {
+
+            margin-top: 25px;
+
+            padding-top: 20px;
+
+            border-top:
+                1px
+                solid
+                #e4e7ec;
+        }
+
+
+        .account-title {
+
+            font-size: 18px;
+
+            font-weight: 700;
+
+            margin-bottom: 6px;
+        }
+
+
+        .account-note {
+
+            font-size: 13px;
+
+            color: #667085;
+
+            margin-bottom: 16px;
+
+            line-height: 1.5;
+        }
+
+
+        /* =========================================
+           CAMERA
+           ========================================= */
+
+        .camera-wrapper {
+
+            width: 100%;
+
+            aspect-ratio: 4 / 3;
+
+            background:
+                #101828;
+
+            border-radius: 16px;
+
+            overflow: hidden;
+
+            position: relative;
+        }
+
+
+        #camera {
+
+            width: 100%;
+
+            height: 100%;
+
+            object-fit: cover;
+
+            display: block;
+
+            transform:
+                scaleX(-1);
+        }
+
+
+        #overlay {
+
+            position: absolute;
+
+            inset: 0;
+
+            pointer-events: none;
+        }
+
+
+        .face-guide {
+
+            position: absolute;
+
+            width: 45%;
+
+            height: 65%;
+
+            left: 27.5%;
+
+            top: 17.5%;
+
+            border:
+                3px
+                solid
+                rgba(
+                    255,
+                    255,
+                    255,
+                    0.75
+                );
+
+            border-radius: 45%;
+        }
+
+
+        /* =========================================
+           STATUS
+           ========================================= */
+
+        .status {
+
+            margin-top: 15px;
+
+            padding: 14px;
+
+            border-radius: 12px;
+
+            background:
+                #f2f4f7;
+
+            text-align: center;
+
+            font-weight: 600;
+        }
+
+
+        .pose {
+
+            margin-top: 12px;
+
+            text-align: center;
+
+            font-size: 20px;
+
+            font-weight: 700;
+        }
+
+
+        .instruction {
+
+            margin-top: 6px;
+
+            text-align: center;
+
+            color: #667085;
+
+            min-height: 22px;
+        }
+
+
+        /* =========================================
+           PROGRESS
+           ========================================= */
+
+        .progress-container {
+
+            margin-top: 18px;
+        }
+
+
+        .progress-bar {
+
+            height: 9px;
+
+            width: 100%;
+
+            background:
+                #e4e7ec;
+
+            border-radius: 20px;
+
+            overflow: hidden;
+        }
+
+
+        .progress-fill {
+
+            height: 100%;
+
+            width: 0%;
+
+            background:
+                #4f7cff;
+
+            transition:
+                width
+                0.25s
+                ease;
+        }
+
+
+        .progress-text {
+
+            text-align: center;
+
+            margin-top: 7px;
+
+            font-size: 13px;
+
+            color: #667085;
+        }
+
+
+        /* =========================================
+           BUTTONS
+           ========================================= */
+
+        .button {
+
+            width: 100%;
+
+            border: none;
+
+            border-radius: 11px;
+
+            padding: 13px;
+
+            margin-top: 18px;
+
+            font-size: 15px;
+
+            font-weight: 700;
+
+            cursor: pointer;
+        }
+
+
+        .button:disabled {
+
+            opacity: 0.6;
+
+            cursor: not-allowed;
+        }
+
+
+        .start-button {
+
+            background:
+                #2563eb;
+
+            color: white;
+        }
+
+
+        .start-button:hover {
+
+            background:
+                #1d4ed8;
+        }
+
+
+        .submit-button {
+
+            background:
+                #16a34a;
+
+            color: white;
+
+            display: none;
+        }
+
+
+        .submit-button:hover {
+
+            background:
+                #15803d;
+        }
+
+
+        /* =========================================
+           MESSAGES
+           ========================================= */
+
+        .camera-note {
+
+            margin-top: 12px;
+
+            font-size: 13px;
+
+            color: #667085;
+
+            text-align: center;
+        }
+
+
+        .success-box {
+
+            display: none;
+
+            margin-top: 15px;
+
+            padding: 14px;
+
+            border-radius: 12px;
+
+            background:
+                #ecfdf3;
+
+            color:
+                #067647;
+
+            text-align: center;
+
+            font-weight: 700;
+        }
+
+
+        .error-box {
+
+            display: none;
+
+            margin-top: 15px;
+
+            padding: 14px;
+
+            border-radius: 12px;
+
+            background:
+                #fef3f2;
+
+            color:
+                #b42318;
+
+            text-align: center;
+
+            font-weight: 600;
+        }
+
+
+        /* =========================================
+           MOBILE
+           ========================================= */
+
+        @media (max-width: 800px) {
+
+            .layout {
+
+                grid-template-columns:
+                    1fr;
+            }
+
+
+            .page {
+
+                padding:
+                    20px
+                    14px
+                    40px;
+            }
+
+
+            .header h1 {
+
+                font-size: 25px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+<div class="page">
+
+
+    <!-- =========================================
+         HEADER
+         ========================================= -->
+
+    <div class="header">
+
+        <h1>
+            Register New Student
+        </h1>
+
+        <p>
+            Enter student details and complete the
+            automatic multi-angle face enrollment.
+        </p>
+
+    </div>
+
+
+    <div class="layout">
+
+
+        <!-- =========================================
+             STUDENT DETAILS
+             ========================================= -->
+
+        <div class="card">
+
+            <div class="card-title">
+                Student Details
+            </div>
+
+
+            <form id="studentForm">
+
+
+                <div class="field">
+
+                    <label>
+                        Student ID *
+                    </label>
+
+                    <input
+                        type="text"
+                        id="student_id"
+                        name="student_id"
+                        placeholder="Example: STU003"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="field">
+
+                    <label>
+                        Name *
+                    </label>
+
+                    <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        placeholder="Student name"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="field">
+
+                    <label>
+                        Department
+                    </label>
+
+                    <input
+                        type="text"
+                        id="department"
+                        name="department"
+                        placeholder="Example: Data Science"
+                    >
+
+                </div>
+
+
+                <div class="field">
+
+                    <label>
+                        Course
+                    </label>
+
+                    <input
+                        type="text"
+                        id="course"
+                        name="course"
+                        placeholder="Example: B.Sc Data Science"
+                    >
+
+                </div>
+
+
+                <div class="field">
+
+                    <label>
+                        Year
+                    </label>
+
+                    <input
+                        type="text"
+                        id="year"
+                        name="year"
+                        placeholder="Example: 2nd Year"
+                    >
+
+                </div>
+
+
+                <div class="field">
+
+                    <label>
+                        Email
+                    </label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="student@example.com"
+                    >
+
+                </div>
+
+
+                <div class="field">
+
+                    <label>
+                        Phone
+                    </label>
+
+                    <input
+                        type="text"
+                        id="phone"
+                        name="phone"
+                        placeholder="Phone number"
+                    >
+
+                </div>
+
+
+                <!-- =====================================
+                     STUDENT LOGIN ACCOUNT
+                     ===================================== -->
+
+                {% if not first_time_setup %}
+
+                <div class="account-section">
+
+                    <div class="account-title">
+
+                        Student Login Account
+
+                    </div>
+
+
+                    <div class="account-note">
+
+                        Create login credentials for this
+                        student. The account will use the
+                        <strong>student</strong> role.
+
+                    </div>
+
+
+                    <div class="field">
+
+                        <label>
+                            Username *
+                        </label>
+
+                        <input
+                            type="text"
+                            id="account_username"
+                            name="account_username"
+                            placeholder="Example: stu003"
+                            autocomplete="username"
+                        >
+
+                    </div>
+
+
+                    <div class="field">
+
+                        <label>
+                            Password *
+                        </label>
+
+                        <input
+                            type="password"
+                            id="account_password"
+                            name="account_password"
+                            placeholder="Minimum 6 characters"
+                            autocomplete="new-password"
+                        >
+
+                    </div>
+
+
+                    <div class="field">
+
+                        <label>
+                            Confirm Password *
+                        </label>
+
+                        <input
+                            type="password"
+                            id="account_confirm_password"
+                            name="account_confirm_password"
+                            placeholder="Re-enter password"
+                            autocomplete="new-password"
+                        >
+
+                    </div>
+
+                </div>
+
+                {% endif %}
+
+
+            </form>
+
+        </div>
+
+
+        <!-- =========================================
+             FACE SCANNER
+             ========================================= -->
+
+        <div class="card">
+
+
+            <div class="card-title">
+                Face Enrollment
+            </div>
+
+
+            <!-- CAMERA -->
+
+            <div class="camera-wrapper">
+
+
+                <video
+                    id="camera"
+                    autoplay
+                    playsinline
+                    muted
+                ></video>
+
+
+                <div id="overlay">
+
+                    <div class="face-guide"></div>
+
+                </div>
+
+
+            </div>
+
+
+            <div class="camera-note">
+
+                Allow camera access when your browser asks.
+
+            </div>
+
+
+            <!-- STATUS -->
+
+            <div
+                class="status"
+                id="status"
+            >
+
+                Camera not started
+
+            </div>
+
+
+            <!-- POSE -->
+
+            <div
+                class="pose"
+                id="pose"
+            >
+
+                Ready
+
+            </div>
+
+
+            <!-- INSTRUCTION -->
+
+            <div
+                class="instruction"
+                id="instruction"
+            >
+
+                Click Start Face Scanner.
+
+            </div>
+
+
+            <!-- PROGRESS -->
+
+            <div class="progress-container">
+
+
+                <div class="progress-bar">
+
+                    <div
+                        class="progress-fill"
+                        id="progressFill"
+                    ></div>
+
+                </div>
+
+
+                <div
+                    class="progress-text"
+                    id="progressText"
+                >
+
+                    0%
+
+                </div>
+
+
+            </div>
+
+
+            <!-- START BUTTON -->
+
+            <button
+                type="button"
+                class="button start-button"
+                id="startButton"
+            >
+
+                Start Face Scanner
+
+            </button>
+
+
+            <!-- COMPLETE BUTTON -->
+
+            <button
+                type="button"
+                class="button submit-button"
+                id="submitButton"
+            >
+
+                Complete Registration
+
+            </button>
+
+
+            <!-- SUCCESS -->
+
+            <div
+                class="success-box"
+                id="successBox"
+            >
+
+                Face enrollment completed successfully.
+
+            </div>
+
+
+            <!-- ERROR -->
+
+            <div
+                class="error-box"
+                id="errorBox"
+            ></div>
+
+
+        </div>
+
+
+    </div>
+
+
+</div>
+
+
+<script>
+
+
+/* =========================================
+   ELEMENT REFERENCES
+   ========================================= */
+
+const video =
+    document.getElementById(
+        "camera"
+    );
+
+
+const startButton =
+    document.getElementById(
+        "startButton"
+    );
+
+
+const submitButton =
+    document.getElementById(
+        "submitButton"
+    );
+
+
+const statusElement =
+    document.getElementById(
+        "status"
+    );
+
+
+const poseElement =
+    document.getElementById(
+        "pose"
+    );
+
+
+const instructionElement =
+    document.getElementById(
+        "instruction"
+    );
+
+
+const progressFill =
+    document.getElementById(
+        "progressFill"
+    );
+
+
+const progressText =
+    document.getElementById(
+        "progressText"
+    );
+
+
+const successBox =
+    document.getElementById(
+        "successBox"
+    );
+
+
+const errorBox =
+    document.getElementById(
+        "errorBox"
+    );
+
+
+/* =========================================
+   STUDENT ACCOUNT ELEMENTS
+   ========================================= */
+
+const accountUsernameElement =
+    document.getElementById(
+        "account_username"
+    );
+
+
+const accountPasswordElement =
+    document.getElementById(
+        "account_password"
+    );
+
+
+const accountConfirmPasswordElement =
+    document.getElementById(
+        "account_confirm_password"
+    );
+
+
+/* =========================================
+   STATE
+   ========================================= */
+
+let cameraStream = null;
+
+let enrollmentSession = null;
+
+let processing = false;
+
+let enrollmentComplete = false;
+
+
+/* =========================================
+   POSE INSTRUCTIONS
+   ========================================= */
+
+function getInstruction(pose) {
+
+    switch (pose) {
+
+        case "FRONT":
+
+            return (
+                "Look straight at the camera."
+            );
+
+
+        case "LEFT":
+
+            return (
+                "Slowly turn your face to the left."
+            );
+
+
+        case "RIGHT":
+
+            return (
+                "Slowly turn your face to the right."
+            );
+
+
+        case "UP":
+
+            return (
+                "Slowly look slightly upward."
+            );
+
+
+        case "DOWN":
+
+            return (
+                "Slowly look slightly downward."
+            );
+
+
+        default:
+
+            return (
+                "Follow the instructions."
+            );
+    }
+
+}
+
+
+/* =========================================
+   START CAMERA
+   ========================================= */
+
+async function startCamera() {
+
+    try {
+
+        if (
+            !navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia
+        ) {
+
+            throw new Error(
+                "Camera API is not supported by this browser."
+            );
+        }
+
+
+        cameraStream =
+            await navigator.mediaDevices.getUserMedia({
+
+                video: {
+
+                    facingMode: "user",
+
+                    width: {
+
+                        ideal: 640
+
+                    },
+
+                    height: {
+
+                        ideal: 480
+
+                    }
+
+                },
+
+                audio: false
+
+            });
+
+
+        video.srcObject =
+            cameraStream;
+
+
+        await video.play();
+
+
+        return true;
+
+
+    } catch (error) {
+
+        console.error(
+            "Camera error:",
+            error
+        );
+
+
+        showError(
+            "Camera access failed. Please allow camera permission."
+        );
+
+
+        return false;
+    }
+
+}
+
+
+/* =========================================
+   START ENROLLMENT
+   ========================================= */
+
+async function startEnrollment() {
+
+    hideError();
+
+    successBox.style.display =
+        "none";
+
+
+    startButton.disabled =
+        true;
+
+
+    statusElement.textContent =
+        "Starting camera...";
+
+
+    const cameraStarted =
+        await startCamera();
+
+
+    if (!cameraStarted) {
+
+        startButton.disabled =
+            false;
+
+        return;
+    }
+
+
+    statusElement.textContent =
+        "Starting face enrollment...";
+
+
+    try {
+
+        const response =
+            await fetch(
+                "/students/enrollment/start",
+                {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type":
+                            "application/json"
+
+                    }
+
+                }
+            );
+
+
+        const result =
+            await response.json();
+
+
+        if (
+            !response.ok ||
+            !result.success
+        ) {
+
+            throw new Error(
+
+                result.message ||
+                "Could not start enrollment."
+
+            );
+        }
+
+
+        enrollmentSession =
+            result.session_id;
+
+
+        enrollmentComplete =
+            false;
+
+
+        poseElement.textContent =
+            result.pose ||
+            "FRONT";
+
+
+        instructionElement.textContent =
+            getInstruction(
+                result.pose
+            );
+
+
+        statusElement.textContent =
+            "Face scanner active";
+
+
+        startButton.style.display =
+            "none";
+
+
+        processLoop();
+
+
+    } catch (error) {
+
+        console.error(
+            "Enrollment start error:",
+            error
+        );
+
+
+        showError(
+            error.message ||
+            "Failed to start enrollment."
+        );
+
+
+        startButton.disabled =
+            false;
+    }
+
+}
+
+
+/* =========================================
+   CAPTURE FRAME
+   ========================================= */
+
+function captureFrame() {
+
+    if (
+        !video.videoWidth ||
+        !video.videoHeight
+    ) {
+
+        return null;
+    }
+
+
+    const canvas =
+        document.createElement(
+            "canvas"
+        );
+
+
+    canvas.width =
+        video.videoWidth;
+
+
+    canvas.height =
+        video.videoHeight;
+
+
+    const context =
+        canvas.getContext(
+            "2d"
+        );
+
+
+    /*
+     * The browser preview is mirrored.
+     * Mirror the captured frame too.
+     */
+
+    context.translate(
+        canvas.width,
+        0
+    );
+
+
+    context.scale(
+        -1,
+        1
+    );
+
+
+    context.drawImage(
+
+        video,
+
+        0,
+        0,
+
+        canvas.width,
+        canvas.height
+
+    );
+
+
+    return canvas.toDataURL(
+        "image/jpeg",
+        0.75
+    );
+
+}
+
+
+/* =========================================
+   PROCESS FRAME
+   ========================================= */
+
+async function processFrame() {
+
+    if (
+
+        processing ||
+
+        enrollmentComplete ||
+
+        !enrollmentSession
+
+    ) {
+
+        return;
+    }
+
+
+    const image =
+        captureFrame();
+
+
+    if (!image) {
+
+        return;
+    }
+
+
+    processing =
+        true;
+
+
+    try {
+
+        const response =
+            await fetch(
+                "/students/enrollment/process",
+                {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type":
+                            "application/json"
+
+                    },
+
+                    body:
+                        JSON.stringify({
+
+                            session_id:
+                                enrollmentSession,
+
+                            image:
+                                image
+
+                        })
+
+                }
+            );
+
+
+        const result =
+            await response.json();
+
+
+        if (
+            !response.ok ||
+            !result.success
+        ) {
+
+            throw new Error(
+
+                result.message ||
+                "Frame processing failed."
+
+            );
+        }
+
+
+        updateUI(
+            result
+        );
+
+
+    } catch (error) {
+
+        console.error(
+            "Frame processing error:",
+            error
+        );
+
+
+    } finally {
+
+        processing =
+            false;
+    }
+
+}
+
+
+/* =========================================
+   CONTINUOUS PROCESSING
+   ========================================= */
+
+function processLoop() {
+
+    if (
+        enrollmentComplete
+    ) {
+
+        return;
+    }
+
+
+    processFrame();
+
+
+    setTimeout(
+
+        processLoop,
+
+        250
+
+    );
+
+}
+
+
+/* =========================================
+   UPDATE UI
+   ========================================= */
+
+function updateUI(result) {
+
+    const pose =
+        result.pose;
+
+
+    const progress =
+        result.progress || 0;
+
+
+    progressFill.style.width =
+        progress + "%";
+
+
+    progressText.textContent =
+        progress + "%";
+
+
+    if (pose) {
+
+        poseElement.textContent =
+            pose;
+
+
+        instructionElement.textContent =
+            getInstruction(
+                pose
+            );
+    }
+
+
+    switch (
+        result.status
+    ) {
+
+
+        case "NO_FACE":
+
+            statusElement.textContent =
+                "No face detected";
+
+
+            instructionElement.textContent =
+                "Move your face into the guide.";
+
+
+            break;
+
+
+        case "MULTIPLE_FACES":
+
+            statusElement.textContent =
+                "Multiple faces detected";
+
+
+            instructionElement.textContent =
+                "Only one person should be in the camera.";
+
+
+            break;
+
+
+        case "MOVE_CLOSER_OR_FARTHER":
+
+            statusElement.textContent =
+                "Adjust your distance";
+
+
+            instructionElement.textContent =
+                "Move slightly closer or farther.";
+
+
+            break;
+
+
+        case "HOLD_STILL":
+
+            statusElement.textContent =
+                "Face detected";
+
+
+            instructionElement.textContent =
+                "Hold still... capturing soon.";
+
+
+            break;
+
+
+        case "READY":
+
+            statusElement.textContent =
+                "Ready";
+
+
+            break;
+
+
+        case "ALIGNMENT_FAILED":
+
+            statusElement.textContent =
+                "Adjust your face";
+
+
+            instructionElement.textContent =
+                "Look toward the camera.";
+
+
+            break;
+
+
+        case "CAPTURED":
+
+            statusElement.textContent =
+                "✓ Pose captured";
+
+
+            break;
+
+
+        case "COMPLETE":
+
+            statusElement.textContent =
+                "✓ All poses captured";
+
+
+            poseElement.textContent =
+                "Enrollment Complete";
+
+
+            instructionElement.textContent =
+                "You can now complete registration.";
+
+
+            progressFill.style.width =
+                "100%";
+
+
+            progressText.textContent =
+                "100%";
+
+
+            enrollmentComplete =
+                true;
+
+
+            submitButton.style.display =
+                "block";
+
+
+            successBox.style.display =
+                "block";
+
+
+            break;
+
+    }
+
+}
+
+
+/* =========================================
+   COMPLETE REGISTRATION
+   ========================================= */
+
+async function completeRegistration() {
+
+    hideError();
+
+
+    /* ======================================
+       READ STUDENT DETAILS
+       ====================================== */
+
+    const studentId =
+        document.getElementById(
+            "student_id"
+        ).value.trim();
+
+
+    const name =
+        document.getElementById(
+            "name"
+        ).value.trim();
+
+
+    const department =
+        document.getElementById(
+            "department"
+        ).value.trim();
+
+
+    const course =
+        document.getElementById(
+            "course"
+        ).value.trim();
+
+
+    const year =
+        document.getElementById(
+            "year"
+        ).value.trim();
+
+
+    const email =
+        document.getElementById(
+            "email"
+        ).value.trim();
+
+
+    const phone =
+        document.getElementById(
+            "phone"
+        ).value.trim();
+
+
+    /* ======================================
+       READ ACCOUNT DETAILS
+       ====================================== */
+
+    const accountUsername =
+        accountUsernameElement
+            ? accountUsernameElement.value.trim()
+            : "";
+
+
+    const accountPassword =
+        accountPasswordElement
+            ? accountPasswordElement.value
+            : "";
+
+
+    const accountConfirmPassword =
+        accountConfirmPasswordElement
+            ? accountConfirmPasswordElement.value
+            : "";
+
+
+    /* ======================================
+       VALIDATION
+       ====================================== */
+
+    if (!studentId) {
+
+        showError(
+            "Student ID is required."
+        );
+
+        return;
+    }
+
+
+    if (!name) {
+
+        showError(
+            "Student name is required."
+        );
+
+        return;
+    }
+
+
+    /*
+     * Account fields exist on the Admin
+     * Add Student page.
+     *
+     * They are not required on the
+     * first-time student setup page.
+     */
+
+    if (accountUsernameElement) {
+
+        if (!accountUsername) {
+
+            showError(
+                "Student login username is required."
+            );
+
+            return;
+        }
+
+
+        if (
+            accountPassword.length < 6
+        ) {
+
+            showError(
+                "Student login password must contain at least 6 characters."
+            );
+
+            return;
+        }
+
+
+        if (
+            accountPassword !==
+            accountConfirmPassword
+        ) {
+
+            showError(
+                "Student login passwords do not match."
+            );
+
+            return;
+        }
+
+    }
+
+
+    if (!enrollmentComplete) {
+
+        showError(
+            "Please complete face enrollment first."
+        );
+
+        return;
+    }
+
+
+    if (!enrollmentSession) {
+
+        showError(
+            "Enrollment session is missing."
+        );
+
+        return;
+    }
+
+
+    /* ======================================
+       DISABLE BUTTON
+       ====================================== */
+
+    submitButton.disabled =
+        true;
+
+
+    statusElement.textContent =
+        "Saving student, account and face data...";
+
+
+    try {
+
+
+        /* ==================================
+           SEND EVERYTHING TO BACKEND
+           ================================== */
+
+        const response =
+            await fetch(
+                "/students/enrollment/save",
+                {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type":
+                            "application/json"
+
+                    },
+
+                    body:
+                        JSON.stringify({
+
+                            session_id:
+                                enrollmentSession,
+
+                            student_id:
+                                studentId,
+
+                            name:
+                                name,
+
+                            department:
+                                department,
+
+                            course:
+                                course,
+
+                            year:
+                                year,
+
+                            email:
+                                email,
+
+                            phone:
+                                phone,
+
+                            account_username:
+                                accountUsername,
+
+                            account_password:
+                                accountPassword,
+
+                            account_confirm_password:
+                                accountConfirmPassword
+
+                        })
+
+                }
+            );
+
+
+        /* ==================================
+           READ RESPONSE
+           ================================== */
+
+        const result =
+            await response.json();
+
+
+        /* ==================================
+           CHECK RESPONSE
+           ================================== */
+
+        if (
+            !response.ok ||
+            !result.success
+        ) {
+
+            throw new Error(
+
+                result.message ||
+                "Registration failed."
+
+            );
+        }
+
+
+        /* ==================================
+           SUCCESS
+           ================================== */
+
+        statusElement.textContent =
+            "✓ Registration successful";
+
+
+        successBox.textContent =
+            "Student registered successfully!";
+
+
+        successBox.style.display =
+            "block";
+
+
+        /* ==================================
+           REDIRECT
+           ================================== */
+
+        if (
+            result.redirect
+        ) {
+
+            setTimeout(
+
+                () => {
+
+                    window.location.href =
+                        result.redirect;
+
+                },
+
+                800
+
+            );
+
+        } else {
+
+            setTimeout(
+
+                () => {
+
+                    window.location.href =
+                        "/students/" +
+                        encodeURIComponent(
+                            studentId
+                        );
+
+                },
+
+                800
+
+            );
+
+        }
+
+
+    } catch (error) {
+
+        console.error(
+            "Registration error:",
+            error
+        );
+
+
+        showError(
+
+            error.message ||
+            "Registration failed."
+
+        );
+
+
+        submitButton.disabled =
+            false;
+
+
+        statusElement.textContent =
+            "Registration failed";
+
+    }
+
+}
+
+
+/* =========================================
+   ERROR
+   ========================================= */
+
+function showError(message) {
+
+    errorBox.textContent =
+        message;
+
+    errorBox.style.display =
+        "block";
+
+}
+
+
+function hideError() {
+
+    errorBox.textContent =
+        "";
+
+    errorBox.style.display =
+        "none";
+
+}
+
+
+/* =========================================
+   BUTTON EVENTS
+   ========================================= */
+
+startButton.addEventListener(
+
+    "click",
+
+    startEnrollment
+
+);
+
+
+submitButton.addEventListener(
+
+    "click",
+
+    completeRegistration
+
+);
+
+
+/* =========================================
+   STOP CAMERA ON PAGE CLOSE
+   ========================================= */
+
+window.addEventListener(
+
+    "beforeunload",
+
+    () => {
+
+        if (cameraStream) {
+
+            cameraStream
+                .getTracks()
+                .forEach(
+
+                    track => {
+
+                        track.stop();
+
+                    }
+
+                );
+
+        }
+
+    }
+
+);
+
+
+</script>
+
+
+</body>
+
+</html>

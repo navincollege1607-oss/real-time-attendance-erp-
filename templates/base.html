@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {% block title %}
+        Attendance ERP
+        {% endblock %}
+    </title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header class="topbar">
+
+        <div class="brand">
+            Attendance ERP
+        </div>
+
+        <div class="system-status">
+            Real-Time Attendance System
+        </div>
+
+    </header>
+
+
+    <div class="layout">
+
+        <aside class="sidebar">
+
+            <!-- ========================= -->
+            <!-- ADMIN NAVIGATION -->
+            <!-- ========================= -->
+
+            {% if session.get("role") == "admin" %}
+
+                <a href="{{ url_for('attendance.attendance_home') }}"
+                   class="nav-item">
+                    Dashboard
+                </a>
+
+                <a href="{{ url_for('students.student_list') }}"
+                   class="nav-item">
+                    Students
+                </a>
+
+                <a href="{{ url_for('attendance.attendance_records') }}"
+                   class="nav-item">
+                    Attendance
+                </a>
+
+                <a href="{{ url_for('attendance.recognition_page') }}"
+                   class="nav-item">
+                    Face Recognition
+                </a>
+
+            {% endif %}
+
+
+            <!-- ========================= -->
+            <!-- STUDENT NAVIGATION -->
+            <!-- ========================= -->
+
+            {% if session.get("role") == "student" %}
+
+                <a href="{{ url_for('auth.student_dashboard') }}"
+                   class="nav-item">
+                    Dashboard
+                </a>
+
+                <a href="{{ url_for('attendance.attendance_records') }}"
+                   class="nav-item">
+                    My Attendance
+                </a>
+
+            {% endif %}
+
+
+            <!-- ========================= -->
+            <!-- LOGOUT -->
+            <!-- ========================= -->
+
+            {% if session.get("user_id") %}
+
+                <a href="{{ url_for('auth.logout') }}"
+                   class="nav-item">
+                    Logout
+                </a>
+
+            {% endif %}
+
+        </aside>
+
+
+        <!-- ========================= -->
+        <!-- MAIN CONTENT -->
+        <!-- ========================= -->
+
+        <main class="content">
+
+            {% block content %}
+            {% endblock %}
+
+        </main>
+
+    </div>
+
+
+    <!-- Main JavaScript -->
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+
+    {% block scripts %}
+    {% endblock %}
+
+</body>
+
+</html>

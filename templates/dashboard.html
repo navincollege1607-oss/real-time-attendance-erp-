@@ -1,0 +1,1251 @@
+{% extends "base.html" %}
+
+{% block title %}
+Dashboard | Attendance ERP
+{% endblock %}
+
+
+{% block content %}
+
+<!-- =====================================================
+     DASHBOARD HEADER
+     ===================================================== -->
+
+<div class="page-header dashboard-header">
+
+    <div>
+        <h1>Dashboard</h1>
+
+        <p>
+            Real-time attendance overview and system activity.
+        </p>
+    </div>
+
+    <div class="status-badge">
+        <span class="dashboard-status-dot"></span>
+        System Ready
+    </div>
+
+</div>
+
+
+<!-- =====================================================
+     STAT CARDS
+     ===================================================== -->
+
+<div class="dashboard-stats">
+
+
+    <!-- TOTAL STUDENTS -->
+
+    <div class="stat-card glass-card">
+
+        <div class="stat-card-top">
+
+            <div class="stat-icon">
+                👥
+            </div>
+
+            <span class="stat-label">
+                REGISTERED
+            </span>
+
+        </div>
+
+        <div class="stat-value">
+            {{ total_students }}
+        </div>
+
+        <div class="stat-title">
+            Total Students
+        </div>
+
+    </div>
+
+
+    <!-- PRESENT -->
+
+    <div class="stat-card glass-card">
+
+        <div class="stat-card-top">
+
+            <div class="stat-icon">
+                ✓
+            </div>
+
+            <span class="stat-label">
+                TODAY
+            </span>
+
+        </div>
+
+        <div class="stat-value">
+            {{ present_today }}
+        </div>
+
+        <div class="stat-title">
+            Present Today
+        </div>
+
+    </div>
+
+
+    <!-- ABSENT -->
+
+    <div class="stat-card glass-card">
+
+        <div class="stat-card-top">
+
+            <div class="stat-icon">
+                –
+            </div>
+
+            <span class="stat-label">
+                TODAY
+            </span>
+
+        </div>
+
+        <div class="stat-value">
+            {{ absent_today }}
+        </div>
+
+        <div class="stat-title">
+            Absent Today
+        </div>
+
+    </div>
+
+
+    <!-- RECOGNITION -->
+
+    <div class="stat-card glass-card">
+
+        <div class="stat-card-top">
+
+            <div class="stat-icon recognition-stat-icon">
+                ◉
+            </div>
+
+            <span class="stat-label">
+                AI
+            </span>
+
+        </div>
+
+        <div class="stat-value stat-ready">
+            READY
+        </div>
+
+        <div class="stat-title">
+            Face Recognition
+        </div>
+
+    </div>
+
+</div>
+
+
+
+<!-- =====================================================
+     CHART SECTION
+     ===================================================== -->
+
+<div class="dashboard-chart-grid">
+
+
+    <!-- =================================================
+         WEEKLY ATTENDANCE
+         ================================================= -->
+
+    <div class="chart-card glass-card">
+
+        <div class="chart-card-header">
+
+            <div>
+
+                <h2>
+                    Weekly Attendance
+                </h2>
+
+                <p>
+                    Present students over the last 7 days
+                </p>
+
+            </div>
+
+            <div class="chart-header-icon">
+                ↗
+            </div>
+
+        </div>
+
+
+        <div class="line-chart-container">
+
+            <svg
+                id="weeklyChart"
+                class="weekly-chart"
+                viewBox="0 0 700 300"
+                preserveAspectRatio="none"
+            >
+
+                <!-- Grid -->
+
+                <line
+                    x1="50"
+                    y1="40"
+                    x2="680"
+                    y2="40"
+                    class="chart-grid-line"
+                />
+
+                <line
+                    x1="50"
+                    y1="100"
+                    x2="680"
+                    y2="100"
+                    class="chart-grid-line"
+                />
+
+                <line
+                    x1="50"
+                    y1="160"
+                    x2="680"
+                    y2="160"
+                    class="chart-grid-line"
+                />
+
+                <line
+                    x1="50"
+                    y1="220"
+                    x2="680"
+                    y2="220"
+                    class="chart-grid-line"
+                />
+
+                <line
+                    x1="50"
+                    y1="260"
+                    x2="680"
+                    y2="260"
+                    class="chart-axis-line"
+                />
+
+
+                <!-- Y Axis -->
+
+                <text
+                    x="35"
+                    y="45"
+                    class="chart-axis-label"
+                    text-anchor="end"
+                >
+                    100%
+                </text>
+
+                <text
+                    x="35"
+                    y="105"
+                    class="chart-axis-label"
+                    text-anchor="end"
+                >
+                    75%
+                </text>
+
+                <text
+                    x="35"
+                    y="165"
+                    class="chart-axis-label"
+                    text-anchor="end"
+                >
+                    50%
+                </text>
+
+                <text
+                    x="35"
+                    y="225"
+                    class="chart-axis-label"
+                    text-anchor="end"
+                >
+                    25%
+                </text>
+
+                <text
+                    x="35"
+                    y="265"
+                    class="chart-axis-label"
+                    text-anchor="end"
+                >
+                    0%
+                </text>
+
+
+                <!-- Dynamic chart -->
+
+                <polyline
+                    id="weeklyChartLine"
+                    class="chart-line"
+                    points=""
+                />
+
+                <polyline
+                    id="weeklyChartArea"
+                    class="chart-area"
+                    points=""
+                />
+
+
+                <g id="weeklyChartPoints"></g>
+
+                <g id="weeklyChartLabels"></g>
+
+            </svg>
+
+        </div>
+
+
+        <div
+            id="weeklyChartEmpty"
+            class="chart-empty"
+            style="display:none;"
+        >
+            No attendance data available yet.
+        </div>
+
+    </div>
+
+
+
+    <!-- =================================================
+         TODAY'S ATTENDANCE DONUT
+         ================================================= -->
+
+    <div class="chart-card glass-card">
+
+        <div class="chart-card-header">
+
+            <div>
+
+                <h2>
+                    Today's Attendance
+                </h2>
+
+                <p>
+                    Present vs absent students
+                </p>
+
+            </div>
+
+            <div class="chart-header-icon">
+                ◔
+            </div>
+
+        </div>
+
+
+        <div class="donut-section">
+
+
+            <div class="donut-chart-wrapper">
+
+                <div
+                    id="attendanceDonut"
+                    class="donut-chart"
+                >
+
+                    <div class="donut-center">
+
+                        <strong
+                            id="attendancePercentage"
+                        >
+                            {{ attendance_percentage }}%
+                        </strong>
+
+                        <span>
+                            Present
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="donut-legend">
+
+
+                <div class="legend-item">
+
+                    <span class="legend-dot present-dot"></span>
+
+                    <div>
+
+                        <strong>
+                            Present
+                        </strong>
+
+                        <small id="presentLegend">
+                            {{ present_today }} students
+                        </small>
+
+                    </div>
+
+                </div>
+
+
+                <div class="legend-item">
+
+                    <span class="legend-dot absent-dot"></span>
+
+                    <div>
+
+                        <strong>
+                            Absent
+                        </strong>
+
+                        <small id="absentLegend">
+                            {{ absent_today }} students
+                        </small>
+
+                    </div>
+
+                </div>
+
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+<!-- =====================================================
+     QUICK ACTIONS
+     ===================================================== -->
+
+<div class="dashboard-section-header">
+
+    <div>
+
+        <h2>
+            Quick Actions
+        </h2>
+
+        <p>
+            Manage the attendance system.
+        </p>
+
+    </div>
+
+</div>
+
+
+<div class="quick-actions-grid">
+
+
+    <!-- REGISTER -->
+
+    <a
+        href="{{ url_for('students.add_student') }}"
+        class="action-card glass-card"
+    >
+
+        <div class="action-icon">
+            +
+        </div>
+
+        <div class="action-content">
+
+            <strong>
+                Register Student
+            </strong>
+
+            <span>
+                Add a new student
+            </span>
+
+        </div>
+
+        <div class="action-arrow">
+            →
+        </div>
+
+    </a>
+
+
+
+    <!-- RECOGNITION -->
+
+    <a
+        href="{{ url_for('attendance.recognition_page') }}"
+        class="action-card glass-card"
+    >
+
+        <div class="action-icon">
+            ◉
+        </div>
+
+        <div class="action-content">
+
+            <strong>
+                Face Recognition
+            </strong>
+
+            <span>
+                Start live attendance
+            </span>
+
+        </div>
+
+        <div class="action-arrow">
+            →
+        </div>
+
+    </a>
+
+
+
+    <!-- ATTENDANCE -->
+
+    <a
+        href="{{ url_for('attendance.attendance_records') }}"
+        class="action-card glass-card"
+    >
+
+        <div class="action-icon">
+            ▤
+        </div>
+
+        <div class="action-content">
+
+            <strong>
+                View Attendance
+            </strong>
+
+            <span>
+                Check today's records
+            </span>
+
+        </div>
+
+        <div class="action-arrow">
+            →
+        </div>
+
+    </a>
+
+
+
+    <!-- STUDENTS -->
+
+    <a
+        href="{{ url_for('students.student_list') }}"
+        class="action-card glass-card"
+    >
+
+        <div class="action-icon">
+            👤
+        </div>
+
+        <div class="action-content">
+
+            <strong>
+                Manage Students
+            </strong>
+
+            <span>
+                View registered students
+            </span>
+
+        </div>
+
+        <div class="action-arrow">
+            →
+        </div>
+
+    </a>
+
+</div>
+
+
+
+<!-- =====================================================
+     TODAY'S SUMMARY
+     ===================================================== -->
+
+<div class="dashboard-summary-grid">
+
+
+    <div class="summary-card glass-card">
+
+        <div class="summary-card-header">
+
+            <div>
+
+                <h2>
+                    Today's Summary
+                </h2>
+
+                <p>
+                    Current attendance information
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <div class="summary-row">
+
+            <span>
+                Total Students
+            </span>
+
+            <strong id="summaryTotal">
+                {{ total_students }}
+            </strong>
+
+        </div>
+
+
+        <div class="summary-row">
+
+            <span>
+                Present
+            </span>
+
+            <strong id="summaryPresent">
+                {{ present_today }}
+            </strong>
+
+        </div>
+
+
+        <div class="summary-row">
+
+            <span>
+                Absent
+            </span>
+
+            <strong id="summaryAbsent">
+                {{ absent_today }}
+            </strong>
+
+        </div>
+
+
+        <div class="summary-row">
+
+            <span>
+                Attendance Percentage
+            </span>
+
+            <strong id="summaryPercentage">
+                {{ attendance_percentage }}%
+            </strong>
+
+        </div>
+
+    </div>
+
+
+
+    <div class="summary-card glass-card">
+
+        <div class="summary-card-header">
+
+            <div>
+
+                <h2>
+                    System Status
+                </h2>
+
+                <p>
+                    Attendance ERP components
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <div class="system-status-grid">
+
+
+            <div class="system-status-item">
+
+                <span>
+                    Flask Server
+                </span>
+
+                <strong class="online">
+                    ONLINE
+                </strong>
+
+            </div>
+
+
+            <div class="system-status-item">
+
+                <span>
+                    SQLite Database
+                </span>
+
+                <strong class="online">
+                    CONNECTED
+                </strong>
+
+            </div>
+
+
+            <div class="system-status-item">
+
+                <span>
+                    MediaPipe
+                </span>
+
+                <strong class="online">
+                    READY
+                </strong>
+
+            </div>
+
+
+            <div class="system-status-item">
+
+                <span>
+                    SFace
+                </span>
+
+                <strong class="online">
+                    READY
+                </strong>
+
+            </div>
+
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+{% endblock %}
+
+
+
+{% block scripts %}
+
+<script>
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function () {
+
+        loadDashboardData();
+
+    }
+);
+
+
+/* =====================================================
+   LOAD DASHBOARD DATA
+   ===================================================== */
+
+async function loadDashboardData() {
+
+    try {
+
+        const response = await fetch(
+            "{{ url_for('attendance.dashboard_data') }}"
+        );
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Dashboard data request failed."
+            );
+
+        }
+
+
+        const data = await response.json();
+
+
+        updateDashboard(data);
+
+
+    } catch (error) {
+
+        console.error(
+            "Dashboard data error:",
+            error
+        );
+
+    }
+
+}
+
+
+
+/* =====================================================
+   UPDATE DASHBOARD
+   ===================================================== */
+
+function updateDashboard(data) {
+
+    if (!data) {
+        return;
+    }
+
+
+    const total =
+        Number(data.total_students || 0);
+
+    const present =
+        Number(data.present_today || 0);
+
+    const absent =
+        Number(data.absent_today || 0);
+
+    const percentage =
+        Number(
+            data.attendance_percentage || 0
+        );
+
+
+    /* Summary */
+
+    setText(
+        "summaryTotal",
+        total
+    );
+
+    setText(
+        "summaryPresent",
+        present
+    );
+
+    setText(
+        "summaryAbsent",
+        absent
+    );
+
+    setText(
+        "summaryPercentage",
+        percentage + "%"
+    );
+
+
+    /* Donut */
+
+    setText(
+        "attendancePercentage",
+        percentage + "%"
+    );
+
+    setText(
+        "presentLegend",
+        present + " students"
+    );
+
+    setText(
+        "absentLegend",
+        absent + " students"
+    );
+
+
+    updateDonut(
+        present,
+        absent
+    );
+
+
+    updateWeeklyChart(
+        data.weekly
+    );
+
+}
+
+
+
+/* =====================================================
+   TEXT HELPER
+   ===================================================== */
+
+function setText(
+    id,
+    value
+) {
+
+    const element =
+        document.getElementById(id);
+
+    if (element) {
+
+        element.textContent = value;
+
+    }
+
+}
+
+
+
+/* =====================================================
+   DONUT CHART
+   ===================================================== */
+
+function updateDonut(
+    present,
+    absent
+) {
+
+    const donut =
+        document.getElementById(
+            "attendanceDonut"
+        );
+
+
+    if (!donut) {
+        return;
+    }
+
+
+    const total =
+        present + absent;
+
+
+    let percentage = 0;
+
+
+    if (total > 0) {
+
+        percentage =
+            (present / total) * 100;
+
+    }
+
+
+    donut.style.setProperty(
+        "--present",
+        percentage + "%"
+    );
+
+}
+
+
+
+/* =====================================================
+   WEEKLY LINE CHART
+   ===================================================== */
+
+function updateWeeklyChart(
+    weekly
+) {
+
+    const line =
+        document.getElementById(
+            "weeklyChartLine"
+        );
+
+    const area =
+        document.getElementById(
+            "weeklyChartArea"
+        );
+
+    const pointsGroup =
+        document.getElementById(
+            "weeklyChartPoints"
+        );
+
+    const labelsGroup =
+        document.getElementById(
+            "weeklyChartLabels"
+        );
+
+    const emptyMessage =
+        document.getElementById(
+            "weeklyChartEmpty"
+        );
+
+
+    if (
+        !line ||
+        !area ||
+        !pointsGroup ||
+        !labelsGroup
+    ) {
+
+        return;
+
+    }
+
+
+    pointsGroup.innerHTML = "";
+
+    labelsGroup.innerHTML = "";
+
+
+    if (
+        !weekly ||
+        !weekly.labels ||
+        !weekly.values ||
+        weekly.labels.length === 0
+    ) {
+
+        line.setAttribute(
+            "points",
+            ""
+        );
+
+        area.setAttribute(
+            "points",
+            ""
+        );
+
+        if (emptyMessage) {
+
+            emptyMessage.style.display =
+                "block";
+
+        }
+
+        return;
+
+    }
+
+
+    if (emptyMessage) {
+
+        emptyMessage.style.display =
+            "none";
+
+    }
+
+
+    const labels =
+        weekly.labels;
+
+    const values =
+        weekly.values;
+
+
+    const chartLeft = 50;
+
+    const chartRight = 680;
+
+    const chartTop = 40;
+
+    const chartBottom = 260;
+
+
+    const chartWidth =
+        chartRight - chartLeft;
+
+    const chartHeight =
+        chartBottom - chartTop;
+
+
+    const maxStudents =
+        Math.max(
+            ...values,
+            1
+        );
+
+
+    const points = [];
+
+
+    for (
+        let i = 0;
+        i < values.length;
+        i++
+    ) {
+
+        const x =
+            labels.length === 1
+                ? (chartLeft + chartRight) / 2
+                : chartLeft +
+                  (
+                      i /
+                      (labels.length - 1)
+                  ) *
+                  chartWidth;
+
+
+        const value =
+            Number(values[i] || 0);
+
+
+        const y =
+            chartBottom -
+            (
+                value /
+                maxStudents
+            ) *
+            chartHeight;
+
+
+        points.push(
+            `${x},${y}`
+        );
+
+
+        /* Point */
+
+        const circle =
+            document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "circle"
+            );
+
+
+        circle.setAttribute(
+            "cx",
+            x
+        );
+
+        circle.setAttribute(
+            "cy",
+            y
+        );
+
+        circle.setAttribute(
+            "r",
+            "5"
+        );
+
+        circle.setAttribute(
+            "class",
+            "chart-point"
+        );
+
+
+        pointsGroup.appendChild(
+            circle
+        );
+
+
+        /* Label */
+
+        const label =
+            document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "text"
+            );
+
+
+        label.setAttribute(
+            "x",
+            x
+        );
+
+        label.setAttribute(
+            "y",
+            "285"
+        );
+
+        label.setAttribute(
+            "text-anchor",
+            "middle"
+        );
+
+        label.setAttribute(
+            "class",
+            "chart-label"
+        );
+
+
+        label.textContent =
+            formatDateLabel(
+                labels[i]
+            );
+
+
+        labelsGroup.appendChild(
+            label
+        );
+
+    }
+
+
+    const pointString =
+        points.join(" ");
+
+
+    line.setAttribute(
+        "points",
+        pointString
+    );
+
+
+    /* Area */
+
+    const firstPoint =
+        points[0].split(",");
+
+
+    const lastPoint =
+        points[
+            points.length - 1
+        ].split(",");
+
+
+    const areaPoints =
+        `${firstPoint[0]},260 ` +
+        pointString +
+        ` ${lastPoint[0]},260`;
+
+
+    area.setAttribute(
+        "points",
+        areaPoints
+    );
+
+}
+
+
+
+/* =====================================================
+   DATE LABEL
+   ===================================================== */
+
+function formatDateLabel(
+    dateString
+) {
+
+    if (!dateString) {
+        return "";
+    }
+
+
+    const parts =
+        dateString.split("-");
+
+
+    if (parts.length !== 3) {
+
+        return dateString;
+
+    }
+
+
+    return (
+        parts[2] +
+        "/" +
+        parts[1]
+    );
+
+}
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,782 @@
+{% extends "base.html" %}
+
+{% block title %}Live Attendance | Attendance ERP{% endblock %}
+
+{% block content %}
+
+<div class="live-page">
+
+    <!-- PAGE HEADER -->
+    <div class="page-header">
+        <div>
+            <h1>Live Attendance</h1>
+            <p>Real-time face recognition and attendance verification</p>
+        </div>
+
+        <div class="live-status">
+            <span class="status-dot" id="systemDot"></span>
+            <span id="systemStatus">SYSTEM OFFLINE</span>
+        </div>
+    </div>
+
+
+    <!-- MAIN GRID -->
+    <div class="live-grid">
+
+        <!-- CAMERA -->
+        <div class="camera-card">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Recognition Camera</h2>
+                    <p>AI-powered live verification</p>
+                </div>
+
+                <span class="camera-label" id="cameraLabel">
+                    CAMERA OFF
+                </span>
+            </div>
+
+
+            <div class="camera-container">
+
+                <img
+                    id="cameraFeed"
+                    src=""
+                    alt="Live AI Camera Feed"
+                >
+
+                <div
+                    class="camera-placeholder"
+                    id="cameraPlaceholder"
+                >
+                    <div class="placeholder-icon">◉</div>
+                    <h3>Camera is Off</h3>
+                    <p>Click "Start Camera" to begin attendance recognition.</p>
+                </div>
+
+                <div class="face-guide"></div>
+
+            </div>
+
+
+            <!-- AI STATUS -->
+            <div class="camera-footer">
+
+                <div class="camera-status-item">
+                    <span class="status-title">Detection</span>
+                    <strong id="detectionStatus">
+                        Waiting
+                    </strong>
+                </div>
+
+                <div class="camera-status-item">
+                    <span class="status-title">Liveness</span>
+                    <strong id="livenessStatus">
+                        Waiting
+                    </strong>
+                </div>
+
+                <div class="camera-status-item">
+                    <span class="status-title">Recognition</span>
+                    <strong id="recognitionStatus">
+                        Waiting
+                    </strong>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- RECOGNITION PANEL -->
+        <div class="recognition-card">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Student Verification</h2>
+                    <p>Recognized student information</p>
+                </div>
+            </div>
+
+
+            <div class="recognition-main">
+
+                <div class="recognition-avatar" id="studentAvatar">
+                    ?
+                </div>
+
+                <div class="student-details">
+
+                    <h2 id="studentName">
+                        Waiting for student
+                    </h2>
+
+                    <p id="studentId">
+                        Student ID: —
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <!-- DETAILS -->
+            <div class="details-grid">
+
+                <div class="detail-item">
+                    <span>Department</span>
+                    <strong id="studentDepartment">
+                        —
+                    </strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Course</span>
+                    <strong id="studentCourse">
+                        —
+                    </strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Year</span>
+                    <strong id="studentYear">
+                        —
+                    </strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Confidence</span>
+                    <strong id="studentScore">
+                        —
+                    </strong>
+                </div>
+
+            </div>
+
+
+            <!-- ATTENDANCE -->
+            <div class="attendance-status" id="attendanceBox">
+
+                <div class="attendance-icon">
+                    ✓
+                </div>
+
+                <div>
+                    <span>Attendance Status</span>
+
+                    <strong id="attendanceStatus">
+                        Waiting for recognition
+                    </strong>
+                </div>
+
+            </div>
+
+
+            <!-- CONTROLS -->
+            <div class="live-controls">
+
+                <button
+                    class="btn-primary"
+                    id="startButton"
+                    onclick="startCamera()"
+                >
+                    Start Camera
+                </button>
+
+                <button
+                    class="btn-secondary"
+                    id="stopButton"
+                    onclick="stopCamera()"
+                    disabled
+                >
+                    Stop Camera
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- SYSTEM STATS -->
+    <div class="live-stats">
+
+        <div class="stat-card">
+            <span>Total Students</span>
+            <strong id="totalStudents">—</strong>
+        </div>
+
+        <div class="stat-card">
+            <span>Present Today</span>
+            <strong id="presentToday">—</strong>
+        </div>
+
+        <div class="stat-card">
+            <span>Absent Today</span>
+            <strong id="absentToday">—</strong>
+        </div>
+
+        <div class="stat-card">
+            <span>Attendance</span>
+            <strong id="attendancePercentage">—</strong>
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+let statusTimer = null;
+let cameraRunning = false;
+
+
+/* ================================
+   ELEMENTS
+================================ */
+
+const cameraFeed = document.getElementById("cameraFeed");
+const cameraPlaceholder =
+    document.getElementById("cameraPlaceholder");
+
+const systemDot =
+    document.getElementById("systemDot");
+
+const systemStatus =
+    document.getElementById("systemStatus");
+
+const cameraLabel =
+    document.getElementById("cameraLabel");
+
+const startButton =
+    document.getElementById("startButton");
+
+const stopButton =
+    document.getElementById("stopButton");
+
+
+/* ================================
+   START CAMERA
+================================ */
+
+async function startCamera() {
+
+    if (cameraRunning) {
+        return;
+    }
+
+    startButton.disabled = true;
+
+    startButton.innerText = "Starting...";
+
+    try {
+
+        const response = await fetch(
+            "{{ url_for('attendance.start_live_attendance') }}",
+            {
+                method: "POST"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!data.success) {
+
+            alert(data.message || "Could not start camera.");
+
+            startButton.disabled = false;
+            startButton.innerText = "Start Camera";
+
+            return;
+        }
+
+
+        cameraRunning = true;
+
+
+        /*
+         * Flask sends MJPEG.
+         * Therefore we use an IMG element,
+         * NOT navigator.mediaDevices.getUserMedia().
+         */
+
+        cameraFeed.src =
+            "{{ url_for('attendance.live_attendance_video') }}"
+            + "?t="
+            + Date.now();
+
+
+        cameraFeed.style.display = "block";
+
+        cameraPlaceholder.style.display = "none";
+
+
+        systemDot.classList.add("active");
+
+        systemStatus.innerText =
+            "SYSTEM ONLINE";
+
+
+        cameraLabel.innerText =
+            "CAMERA ACTIVE";
+
+
+        startButton.innerText =
+            "Camera Running";
+
+        stopButton.disabled = false;
+
+
+        startStatusPolling();
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "Unable to start the attendance system."
+        );
+
+        startButton.disabled = false;
+
+        startButton.innerText =
+            "Start Camera";
+    }
+}
+
+
+/* ================================
+   STOP CAMERA
+================================ */
+
+async function stopCamera() {
+
+    if (!cameraRunning) {
+        return;
+    }
+
+    stopButton.disabled = true;
+
+    try {
+
+        await fetch(
+            "{{ url_for('attendance.stop_live_attendance') }}",
+            {
+                method: "POST"
+            }
+        );
+
+    } catch (error) {
+
+        console.error(error);
+
+    }
+
+
+    cameraRunning = false;
+
+
+    /*
+     * Remove MJPEG stream.
+     */
+
+    cameraFeed.src = "";
+
+    cameraFeed.style.display = "none";
+
+    cameraPlaceholder.style.display =
+        "flex";
+
+
+    systemDot.classList.remove("active");
+
+    systemStatus.innerText =
+        "SYSTEM OFFLINE";
+
+
+    cameraLabel.innerText =
+        "CAMERA OFF";
+
+
+    startButton.disabled = false;
+
+    startButton.innerText =
+        "Start Camera";
+
+
+    stopButton.disabled = true;
+
+
+    stopStatusPolling();
+
+
+    resetStudentDisplay();
+}
+
+
+/* ================================
+   STATUS POLLING
+================================ */
+
+function startStatusPolling() {
+
+    stopStatusPolling();
+
+    updateStatus();
+
+    statusTimer = setInterval(
+        updateStatus,
+        400
+    );
+}
+
+
+function stopStatusPolling() {
+
+    if (statusTimer !== null) {
+
+        clearInterval(statusTimer);
+
+        statusTimer = null;
+    }
+}
+
+
+/* ================================
+   UPDATE STATUS
+================================ */
+
+async function updateStatus() {
+
+    if (!cameraRunning) {
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            "{{ url_for('attendance.live_attendance_status') }}"
+            + "?t="
+            + Date.now()
+        );
+
+
+        if (!response.ok) {
+            return;
+        }
+
+
+        const data =
+            await response.json();
+
+
+        updateDetection(
+            data.detection
+        );
+
+        updateLiveness(
+            data.liveness
+        );
+
+        updateRecognition(
+            data.recognition
+        );
+
+
+        if (data.student) {
+
+            updateStudent(
+                data.student,
+                data.score
+            );
+
+        }
+
+
+        if (data.attendance) {
+
+            updateAttendance(
+                data.attendance
+            );
+
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Status update error:",
+            error
+        );
+    }
+}
+
+
+/* ================================
+   DETECTION
+================================ */
+
+function updateDetection(value) {
+
+    const element =
+        document.getElementById(
+            "detectionStatus"
+        );
+
+    element.innerText =
+        value || "Waiting";
+}
+
+
+/* ================================
+   LIVENESS
+================================ */
+
+function updateLiveness(value) {
+
+    const element =
+        document.getElementById(
+            "livenessStatus"
+        );
+
+    element.innerText =
+        value || "Waiting";
+}
+
+
+/* ================================
+   RECOGNITION
+================================ */
+
+function updateRecognition(value) {
+
+    const element =
+        document.getElementById(
+            "recognitionStatus"
+        );
+
+    element.innerText =
+        value || "Waiting";
+}
+
+
+/* ================================
+   STUDENT
+================================ */
+
+function updateStudent(student, score) {
+
+    document.getElementById(
+        "studentName"
+    ).innerText =
+        student.name || "Unknown";
+
+
+    document.getElementById(
+        "studentId"
+    ).innerText =
+        "Student ID: "
+        + (student.student_id || "—");
+
+
+    document.getElementById(
+        "studentDepartment"
+    ).innerText =
+        student.department || "—";
+
+
+    document.getElementById(
+        "studentCourse"
+    ).innerText =
+        student.course || "—";
+
+
+    document.getElementById(
+        "studentYear"
+    ).innerText =
+        student.year || "—";
+
+
+    if (
+        score !== null &&
+        score !== undefined
+    ) {
+
+        document.getElementById(
+            "studentScore"
+        ).innerText =
+            (Number(score) * 100).toFixed(1)
+            + "%";
+
+    } else {
+
+        document.getElementById(
+            "studentScore"
+        ).innerText =
+            "—";
+    }
+
+
+    const avatar =
+        document.getElementById(
+            "studentAvatar"
+        );
+
+
+    if (student.name) {
+
+        avatar.innerText =
+            student.name
+                .charAt(0)
+                .toUpperCase();
+
+    }
+
+}
+
+
+/* ================================
+   ATTENDANCE
+================================ */
+
+function updateAttendance(value) {
+
+    const element =
+        document.getElementById(
+            "attendanceStatus"
+        );
+
+    element.innerText =
+        value || "Waiting for recognition";
+
+
+    const box =
+        document.getElementById(
+            "attendanceBox"
+        );
+
+
+    if (
+        value === "Attendance Marked" ||
+        value === "Attendance Recorded"
+    ) {
+
+        box.classList.add("success");
+
+    } else {
+
+        box.classList.remove("success");
+
+    }
+
+}
+
+
+/* ================================
+   RESET STUDENT
+================================ */
+
+function resetStudentDisplay() {
+
+    document.getElementById(
+        "studentName"
+    ).innerText =
+        "Waiting for student";
+
+
+    document.getElementById(
+        "studentId"
+    ).innerText =
+        "Student ID: —";
+
+
+    document.getElementById(
+        "studentDepartment"
+    ).innerText =
+        "—";
+
+
+    document.getElementById(
+        "studentCourse"
+    ).innerText =
+        "—";
+
+
+    document.getElementById(
+        "studentYear"
+    ).innerText =
+        "—";
+
+
+    document.getElementById(
+        "studentScore"
+    ).innerText =
+        "—";
+
+
+    document.getElementById(
+        "studentAvatar"
+    ).innerText =
+        "?";
+
+
+    document.getElementById(
+        "attendanceStatus"
+    ).innerText =
+        "Waiting for recognition";
+
+
+    document.getElementById(
+        "attendanceBox"
+    ).classList.remove("success");
+
+
+    document.getElementById(
+        "detectionStatus"
+    ).innerText =
+        "Waiting";
+
+
+    document.getElementById(
+        "livenessStatus"
+    ).innerText =
+        "Waiting";
+
+
+    document.getElementById(
+        "recognitionStatus"
+    ).innerText =
+        "Waiting";
+}
+
+
+/* ================================
+   PAGE CLEANUP
+================================ */
+
+window.addEventListener(
+    "beforeunload",
+    function () {
+
+        if (cameraRunning) {
+
+            navigator.sendBeacon(
+                "{{ url_for('attendance.stop_live_attendance') }}",
+                new Blob(
+                    [],
+                    {
+                        type:
+                            "application/json"
+                    }
+                )
+            );
+        }
+
+    }
+);
+
+</script>
+
+{% endblock %}
