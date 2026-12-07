@@ -1,3 +1,5 @@
+
+import os
 import cv2
 import time
 import numpy as np
@@ -18,21 +20,40 @@ CAMERA_INDEX = 0
 # Identity must be confirmed across several frames.
 REQUIRED_CONFIRMATIONS = 5
 
-# Keep the values from the working recognition system.
+# Recognition settings.
 RECOGNITION_THRESHOLD = 0.55
 RECOGNITION_MARGIN = 0.08
 
 # Attendance window for each recognition run.
 ATTENDANCE_WINDOW_SECONDS = 300
 
-# A face track can survive temporary detection movement.
+# Face tracking settings.
 TRACK_MAX_DISTANCE = 120
-
-# Remove a track after this many seconds without seeing it.
 TRACK_TIMEOUT_SECONDS = 2.0
 
-# Number of faces supported simultaneously.
+# Maximum simultaneous faces.
 MAX_FACES = 8
+
+
+# ============================================================
+# STOP SIGNAL FROM FLASK
+# ============================================================
+
+STOP_SIGNAL_FILE = os.environ.get(
+    "ATTENDANCE_STOP_FILE"
+)
+
+
+def stop_requested():
+    """
+    Check whether Flask has requested the
+    live attendance process to stop.
+    """
+
+    return (
+        STOP_SIGNAL_FILE is not None
+        and os.path.exists(STOP_SIGNAL_FILE)
+    )
 
 
 # ============================================================
@@ -55,18 +76,22 @@ def get_students():
 
     connection = get_db_connection()
 
-    rows = connection.execute(
-        """
-        SELECT
-            student_id,
-            name,
-            department
-        FROM students
-        ORDER BY id
-        """
-    ).fetchall()
+    try:
 
-    connection.close()
+        rows = connection.execute(
+            """
+            SELECT
+                student_id,
+                name,
+                department
+            FROM students
+            ORDER BY id
+            """
+        ).fetchall()
+
+    finally:
+
+        connection.close()
 
     students = []
 
@@ -87,19 +112,23 @@ def get_student_samples(student_id):
 
     connection = get_db_connection()
 
-    rows = connection.execute(
-        """
-        SELECT
-            embedding,
-            sample_type
-        FROM face_samples
-        WHERE student_id = ?
-        ORDER BY id
-        """,
-        (student_id,)
-    ).fetchall()
+    try:
 
-    connection.close()
+        rows = connection.execute(
+            """
+            SELECT
+                embedding,
+                sample_type
+            FROM face_samples
+            WHERE student_id = ?
+            ORDER BY id
+            """,
+            (student_id,)
+        ).fetchall()
+
+    finally:
+
+        connection.close()
 
     samples = []
 
@@ -145,71 +174,69 @@ def mark_attendance(
 
     connection = get_db_connection()
 
-    today = datetime.now().strftime(
-        "%Y-%m-%d"
-    )
+    try:
 
-    current_time = datetime.now().strftime(
-        "%H:%M:%S"
-    )
-
-    # --------------------------------------------------------
-    # IMPORTANT:
-    #
-    # Same student + same recognition session
-    # = only one attendance record.
-    #
-    # Same student + NEW recognition session
-    # = new attendance record.
-    # --------------------------------------------------------
-
-    existing = connection.execute(
-        """
-        SELECT id
-        FROM attendance
-        WHERE student_id = ?
-        AND date = ?
-        AND session = ?
-        """,
-        (
-            student_id,
-            today,
-            SESSION_NAME
+        today = datetime.now().strftime(
+            "%Y-%m-%d"
         )
-    ).fetchone()
 
-    if existing:
+        current_time = datetime.now().strftime(
+            "%H:%M:%S"
+        )
+
+        # Same student + same recognition session
+        # = only one attendance record.
+        #
+        # Same student + new recognition session
+        # = new attendance record.
+
+        existing = connection.execute(
+            """
+            SELECT id
+            FROM attendance
+            WHERE student_id = ?
+            AND date = ?
+            AND session = ?
+            """,
+            (
+                student_id,
+                today,
+                SESSION_NAME
+            )
+        ).fetchone()
+
+        if existing:
+
+            return False
+
+        connection.execute(
+            """
+            INSERT INTO attendance
+            (
+                student_id,
+                date,
+                time,
+                status,
+                session
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                student_id,
+                today,
+                current_time,
+                "Present",
+                SESSION_NAME
+            )
+        )
+
+        connection.commit()
+
+        return True
+
+    finally:
 
         connection.close()
-
-        return False
-
-    connection.execute(
-        """
-        INSERT INTO attendance
-        (
-            student_id,
-            date,
-            time,
-            status,
-            session
-        )
-        VALUES (?, ?, ?, ?, ?)
-        """,
-        (
-            student_id,
-            today,
-            current_time,
-            "Present",
-            SESSION_NAME
-        )
-    )
-
-    connection.commit()
-
-    connection.close()
-
-    return True
 
 
 # ============================================================
@@ -264,7 +291,6 @@ def recognize_face(
     )
 
     if aligned_face is None:
-
         return None
 
     feature = recognizer.get_feature(
@@ -272,7 +298,6 @@ def recognize_face(
     )
 
     if feature is None:
-
         return None
 
     best_student = None
@@ -281,10 +306,7 @@ def recognize_face(
     second_best_score = -1.0
     best_sample_type = None
 
-    # --------------------------------------------------------
-    # Compare against EVERY registered student.
-    # --------------------------------------------------------
-
+    # Compare against every registered student.
     for student in students:
 
         student_best_score = -1.0
@@ -319,29 +341,16 @@ def recognize_face(
 
         elif student_best_score > second_best_score:
 
-            second_best_score = (
-                student_best_score
-            )
+            second_best_score = student_best_score
 
     if best_student is None:
-
         return None
 
-    # --------------------------------------------------------
     # Recognition threshold.
-    # --------------------------------------------------------
-
     if best_score < RECOGNITION_THRESHOLD:
-
         return None
 
-    # --------------------------------------------------------
     # Recognition margin.
-    #
-    # This prevents a face from being accepted when two
-    # students have almost identical similarity scores.
-    # --------------------------------------------------------
-
     if second_best_score >= 0:
 
         margin = (
@@ -350,7 +359,6 @@ def recognize_face(
         )
 
         if margin < RECOGNITION_MARGIN:
-
             return None
 
     else:
@@ -380,11 +388,9 @@ def get_face_box(face):
         box = face
 
     if box is None:
-
         return None
 
     if len(box) != 4:
-
         return None
 
     x, y, w, h = box
@@ -406,7 +412,6 @@ def get_face_center(face):
     box = get_face_box(face)
 
     if box is None:
-
         return None
 
     x, y, w, h = box
@@ -427,7 +432,6 @@ def center_distance(
 ):
 
     if center1 is None or center2 is None:
-
         return 999999
 
     return float(
@@ -457,7 +461,6 @@ def crop_face(
     box = get_face_box(face)
 
     if box is None:
-
         return None
 
     x, y, w, h = box
@@ -489,7 +492,6 @@ def crop_face(
     )
 
     if right <= left or bottom <= top:
-
         return None
 
     return frame[
@@ -520,7 +522,7 @@ def draw_corners(
 
     thickness = 2
 
-    # Top left
+    # Top left.
     cv2.line(
         frame,
         (x, y),
@@ -537,7 +539,7 @@ def draw_corners(
         thickness
     )
 
-    # Top right
+    # Top right.
     cv2.line(
         frame,
         (x + w, y),
@@ -554,7 +556,7 @@ def draw_corners(
         thickness
     )
 
-    # Bottom left
+    # Bottom left.
     cv2.line(
         frame,
         (x, y + h),
@@ -571,7 +573,7 @@ def draw_corners(
         thickness
     )
 
-    # Bottom right
+    # Bottom right.
     cv2.line(
         frame,
         (x + w, y + h),
@@ -600,13 +602,9 @@ def draw_face(
 
     box = track["box"]
 
-    student = track.get(
-        "student"
-    )
+    student = track.get("student")
 
-    score = track.get(
-        "score"
-    )
+    score = track.get("score")
 
     status = track.get(
         "status",
@@ -623,10 +621,7 @@ def draw_face(
         False
     )
 
-    # --------------------------------------------------------
-    # Color
-    # --------------------------------------------------------
-
+    # Color.
     if confirmed:
 
         color = (
@@ -659,17 +654,12 @@ def draw_face(
 
     x, y, w, h = box
 
-    # --------------------------------------------------------
-    # Name
-    # --------------------------------------------------------
-
+    # Name.
     if student is not None:
 
         name = student["name"]
 
-        student_id = student[
-            "student_id"
-        ]
+        student_id = student["student_id"]
 
         label = (
             f"{name} | {student_id}"
@@ -684,10 +674,7 @@ def draw_face(
         label,
         (
             x,
-            max(
-                30,
-                y - 15
-            )
+            max(30, y - 15)
         ),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.58,
@@ -695,10 +682,7 @@ def draw_face(
         2
     )
 
-    # --------------------------------------------------------
-    # Status
-    # --------------------------------------------------------
-
+    # Status.
     status_y = y + h + 22
 
     cv2.putText(
@@ -714,10 +698,7 @@ def draw_face(
         1
     )
 
-    # --------------------------------------------------------
-    # Score
-    # --------------------------------------------------------
-
+    # Score.
     if score is not None:
 
         cv2.putText(
@@ -751,11 +732,7 @@ def draw_header(
         frame,
         (0, 0),
         (width, 78),
-        (
-            15,
-            20,
-            28
-        ),
+        (15, 20, 28),
         -1
     )
 
@@ -766,11 +743,7 @@ def draw_header(
         (20, 30),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.65,
-        (
-            255,
-            255,
-            255
-        ),
+        (255, 255, 255),
         2
     )
 
@@ -781,19 +754,14 @@ def draw_header(
         (20, 56),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.40,
-        (
-            190,
-            200,
-            205
-        ),
+        (190, 200, 205),
         1
     )
 
     # Remaining time.
     remaining = max(
         0,
-        ATTENDANCE_WINDOW_SECONDS
-        - int(elapsed)
+        ATTENDANCE_WINDOW_SECONDS - int(elapsed)
     )
 
     minutes = remaining // 60
@@ -808,11 +776,7 @@ def draw_header(
         ),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.62,
-        (
-            255,
-            255,
-            255
-        ),
+        (255, 255, 255),
         2
     )
 
@@ -825,11 +789,7 @@ def draw_header(
         ),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.40,
-        (
-            120,
-            240,
-            180
-        ),
+        (120, 240, 180),
         1
     )
 
@@ -854,11 +814,7 @@ def draw_status(
             width - 15,
             height - 15
         ),
-        (
-            15,
-            20,
-            28
-        ),
+        (15, 20, 28),
         -1
     )
 
@@ -871,11 +827,7 @@ def draw_status(
         ),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.48,
-        (
-            255,
-            255,
-            255
-        ),
+        (255, 255, 255),
         1
     )
 
@@ -915,9 +867,7 @@ def create_track(
         "liveness_verified": False,
         "liveness_message": "VERIFYING",
 
-        "liveness_detector": (
-            LivenessDetector()
-        ),
+        "liveness_detector": LivenessDetector(),
 
         "status": "VERIFYING LIVENESS"
     }
@@ -934,13 +884,8 @@ def update_tracks(
     next_track_id
 ):
 
-    # --------------------------------------------------------
     # Limit maximum simultaneous faces.
-    # --------------------------------------------------------
-
-    faces = faces[
-        :MAX_FACES
-    ]
+    faces = faces[:MAX_FACES]
 
     if not tracks:
 
@@ -952,32 +897,22 @@ def update_tracks(
                 now
             )
 
-            tracks[
-                next_track_id
-            ] = track
+            tracks[next_track_id] = track
 
             next_track_id += 1
 
         return tracks, next_track_id
 
-    # --------------------------------------------------------
     # Build current centers.
-    # --------------------------------------------------------
-
     current = []
 
     for face in faces:
 
-        center = get_face_center(
-            face
-        )
+        center = get_face_center(face)
 
-        box = get_face_box(
-            face
-        )
+        box = get_face_box(face)
 
         if center is None or box is None:
-
             continue
 
         current.append(
@@ -989,13 +924,7 @@ def update_tracks(
             }
         )
 
-    # --------------------------------------------------------
     # Match existing tracks to faces.
-    #
-    # Nearest-center matching keeps each person's state
-    # separate while they move around the camera.
-    # --------------------------------------------------------
-
     candidates = []
 
     for track_id, track in tracks.items():
@@ -1021,50 +950,33 @@ def update_tracks(
 
     matched_tracks = set()
 
-    for (
-        distance,
-        track_id,
-        item
-    ) in candidates:
+    for distance, track_id, item in candidates:
 
         if distance > TRACK_MAX_DISTANCE:
-
             continue
 
         if track_id in matched_tracks:
-
             continue
 
         if item["matched"]:
-
             continue
 
-        track = tracks[
-            track_id
-        ]
+        track = tracks[track_id]
 
         track["box"] = item["box"]
 
-        track["center"] = item[
-            "center"
-        ]
+        track["center"] = item["center"]
 
         track["last_seen"] = now
 
         item["matched"] = True
 
-        matched_tracks.add(
-            track_id
-        )
+        matched_tracks.add(track_id)
 
-    # --------------------------------------------------------
     # Create tracks for new faces.
-    # --------------------------------------------------------
-
     for item in current:
 
         if item["matched"]:
-
             continue
 
         track = create_track(
@@ -1073,52 +985,38 @@ def update_tracks(
             now
         )
 
-        tracks[
-            next_track_id
-        ] = track
+        tracks[next_track_id] = track
 
         item["matched"] = True
 
         next_track_id += 1
 
-    # --------------------------------------------------------
     # Remove old tracks.
-    # --------------------------------------------------------
-
     expired = []
 
     for track_id, track in tracks.items():
 
         if (
-            now
-            - track["last_seen"]
+            now - track["last_seen"]
             >
             TRACK_TIMEOUT_SECONDS
         ):
 
-            expired.append(
-                track_id
-            )
+            expired.append(track_id)
 
     for track_id in expired:
 
-        track = tracks[
-            track_id
-        ]
+        track = tracks[track_id]
 
         try:
 
-            track[
-                "liveness_detector"
-            ].close()
+            track["liveness_detector"].close()
 
         except Exception:
 
             pass
 
-        del tracks[
-            track_id
-        ]
+        del tracks[track_id]
 
     return tracks, next_track_id
 
@@ -1135,15 +1033,11 @@ def find_face_for_track(
     best_face = None
     best_distance = 999999
 
-    track_center = track[
-        "center"
-    ]
+    track_center = track["center"]
 
     for face in faces:
 
-        center = get_face_center(
-            face
-        )
+        center = get_face_center(face)
 
         distance = center_distance(
             track_center,
@@ -1157,8 +1051,7 @@ def find_face_for_track(
 
     if (
         best_face is not None
-        and
-        best_distance <= TRACK_MAX_DISTANCE
+        and best_distance <= TRACK_MAX_DISTANCE
     ):
 
         return best_face
@@ -1179,139 +1072,138 @@ def main():
     print("=" * 70)
     print()
 
-    print(
-        "Session:",
-        SESSION_NAME
-    )
+    print("Session:", SESSION_NAME)
 
     print()
 
-    # --------------------------------------------------------
-    # Load detector.
-    # --------------------------------------------------------
-
-    print(
-        "Loading face detector..."
-    )
-
-    detector = FaceDetector()
-
-    print(
-        "Face detector ready."
-    )
-
-    # --------------------------------------------------------
-    # Load recognizer.
-    # --------------------------------------------------------
-
-    print(
-        "Loading SFace recognizer..."
-    )
-
-    recognizer = FaceRecognizer()
-
-    print(
-        "SFace recognizer ready."
-    )
-
-    # --------------------------------------------------------
-    # Load students.
-    # --------------------------------------------------------
-
-    print(
-        "Loading registered students..."
-    )
-
-    students = load_student_data()
-
-    print(
-        f"Loaded {len(students)} student(s) "
-        "with face samples."
-    )
-
-    for student in students:
-
-        print(
-            f"  {student['student_id']} - "
-            f"{student['name']} - "
-            f"{len(student['samples'])} samples"
-        )
-
-    if not students:
-
-        print()
-        print(
-            "No registered face samples found."
-        )
-
-        detector.close()
-        return
-
-    # --------------------------------------------------------
-    # Open camera.
-    # --------------------------------------------------------
-
-    camera = cv2.VideoCapture(
-        CAMERA_INDEX
-    )
-
-    camera.set(
-        cv2.CAP_PROP_FRAME_WIDTH,
-        1280
-    )
-
-    camera.set(
-        cv2.CAP_PROP_FRAME_HEIGHT,
-        720
-    )
-
-    if not camera.isOpened():
-
-        print(
-            "Could not open webcam."
-        )
-
-        detector.close()
-        return
-
-    print()
-    print(
-        "Camera started."
-    )
-
-    print(
-        "Multiple faces are supported."
-    )
-
-    print(
-        "Press Q to exit."
-    )
-
-    print()
-
-    # --------------------------------------------------------
-    # Recognition session timer.
-    # --------------------------------------------------------
-
-    lecture_start = time.time()
+    detector = None
+    recognizer = None
+    camera = None
 
     tracks = {}
-
-    next_track_id = 1
 
     total_marked = 0
 
     # --------------------------------------------------------
-    # Main loop.
+    # Initialize recognition system.
     # --------------------------------------------------------
 
     try:
 
+        print("Loading face detector...")
+
+        detector = FaceDetector()
+
+        print("Face detector ready.")
+
+        print("Loading SFace recognizer...")
+
+        recognizer = FaceRecognizer()
+
+        print("SFace recognizer ready.")
+
+        # ----------------------------------------------------
+        # Load students.
+        # ----------------------------------------------------
+
+        print("Loading registered students...")
+
+        students = load_student_data()
+
+        print(
+            f"Loaded {len(students)} student(s) "
+            "with face samples."
+        )
+
+        for student in students:
+
+            print(
+                f"  {student['student_id']} - "
+                f"{student['name']} - "
+                f"{len(student['samples'])} samples"
+            )
+
+        if not students:
+
+            print()
+            print("No registered face samples found.")
+
+            return
+
+        # ----------------------------------------------------
+        # Check for a stop request before opening camera.
+        # ----------------------------------------------------
+
+        if stop_requested():
+
+            print("Stop request received before camera startup.")
+
+            return
+
+        # ----------------------------------------------------
+        # Open camera.
+        # ----------------------------------------------------
+
+        camera = cv2.VideoCapture(
+            CAMERA_INDEX
+        )
+
+        camera.set(
+            cv2.CAP_PROP_FRAME_WIDTH,
+            1280
+        )
+
+        camera.set(
+            cv2.CAP_PROP_FRAME_HEIGHT,
+            720
+        )
+
+        if not camera.isOpened():
+
+            print("Could not open webcam.")
+
+            return
+
+        print()
+        print("Camera started.")
+        print("Multiple faces are supported.")
+        print("Press Q to exit.")
+        print("Use the ERP Stop button to stop recognition.")
+        print()
+
+        # ----------------------------------------------------
+        # Recognition session timer.
+        # ----------------------------------------------------
+
+        lecture_start = time.time()
+
+        next_track_id = 1
+
+        # ----------------------------------------------------
+        # Main loop.
+        # ----------------------------------------------------
+
         while True:
+
+            # ================================================
+            # CHECK STOP REQUEST FROM FLASK
+            # ================================================
+
+            if stop_requested():
+
+                print()
+                print("Stop request received from Flask.")
+                print("Closing camera and recognition system...")
+
+                break
 
             success, frame = camera.read()
 
             if not success:
+
+                # Avoid an endless tight loop if the camera
+                # temporarily fails to return a frame.
+                time.sleep(0.02)
 
                 continue
 
@@ -1326,14 +1218,10 @@ def main():
 
             now = time.time()
 
-            elapsed = (
-                now
-                - lecture_start
-            )
+            elapsed = now - lecture_start
 
             window_open = (
-                elapsed
-                <= ATTENDANCE_WINDOW_SECONDS
+                elapsed <= ATTENDANCE_WINDOW_SECONDS
             )
 
             # ------------------------------------------------
@@ -1376,9 +1264,7 @@ def main():
 
                 for track in tracks.values():
 
-                    track[
-                        "status"
-                    ] = (
+                    track["status"] = (
                         "ATTENDANCE WINDOW CLOSED"
                     )
 
@@ -1403,7 +1289,6 @@ def main():
                 )
 
                 if key == ord("q"):
-
                     break
 
                 continue
@@ -1423,9 +1308,12 @@ def main():
             # Process every tracked face independently.
             # ------------------------------------------------
 
-            for track_id, track in list(
-                tracks.items()
-            ):
+            for track_id, track in list(tracks.items()):
+
+                # Check stop request between face-processing
+                # operations as well.
+                if stop_requested():
+                    break
 
                 face = find_face_for_track(
                     track,
@@ -1433,7 +1321,6 @@ def main():
                 )
 
                 if face is None:
-
                     continue
 
                 # ============================================
@@ -1447,9 +1334,7 @@ def main():
 
                 if face_crop is None:
 
-                    track[
-                        "status"
-                    ] = (
+                    track["status"] = (
                         "FACE PROCESSING ERROR"
                     )
 
@@ -1463,9 +1348,7 @@ def main():
                 try:
 
                     live_result = (
-                        track[
-                            "liveness_detector"
-                        ].process_frame(
+                        track["liveness_detector"].process_frame(
                             face_crop
                         )
                     )
@@ -1479,8 +1362,7 @@ def main():
 
                     live_result = {
                         "live": False,
-                        "message":
-                            "LIVENESS ERROR"
+                        "message": "LIVENESS ERROR"
                     }
 
                 live = live_result.get(
@@ -1488,15 +1370,13 @@ def main():
                     False
                 )
 
-                track[
-                    "liveness_verified"
-                ] = live
+                track["liveness_verified"] = live
 
-                track[
-                    "liveness_message"
-                ] = live_result.get(
-                    "message",
-                    "VERIFYING"
+                track["liveness_message"] = (
+                    live_result.get(
+                        "message",
+                        "VERIFYING"
+                    )
                 )
 
                 # ============================================
@@ -1505,33 +1385,19 @@ def main():
 
                 if not live:
 
-                    track[
-                        "candidate_id"
-                    ] = None
+                    track["candidate_id"] = None
 
-                    track[
-                        "candidate_count"
-                    ] = 0
+                    track["candidate_count"] = 0
 
-                    track[
-                        "confirmed"
-                    ] = False
+                    track["confirmed"] = False
 
-                    track[
-                        "student"
-                    ] = None
+                    track["student"] = None
 
-                    track[
-                        "score"
-                    ] = None
+                    track["score"] = None
 
-                    track[
-                        "status"
-                    ] = (
+                    track["status"] = (
                         "LIVE CHECK: "
-                        + track[
-                            "liveness_message"
-                        ]
+                        + track["liveness_message"]
                     )
 
                     draw_face(
@@ -1554,17 +1420,11 @@ def main():
 
                 if recognition is None:
 
-                    track[
-                        "candidate_id"
-                    ] = None
+                    track["candidate_id"] = None
 
-                    track[
-                        "candidate_count"
-                    ] = 0
+                    track["candidate_count"] = 0
 
-                    track[
-                        "status"
-                    ] = (
+                    track["status"] = (
                         "IDENTITY NOT FOUND"
                     )
 
@@ -1579,86 +1439,49 @@ def main():
                 # MATCH FOUND
                 # ============================================
 
-                student = recognition[
-                    "student"
-                ]
+                student = recognition["student"]
 
-                score = recognition[
-                    "score"
-                ]
+                score = recognition["score"]
 
-                student_id = student[
-                    "student_id"
-                ]
+                student_id = student["student_id"]
 
-                track[
-                    "student"
-                ] = student
+                track["student"] = student
 
-                track[
-                    "score"
-                ] = score
+                track["score"] = score
 
                 # ============================================
                 # INDEPENDENT CONFIRMATION
                 # ============================================
 
-                if (
-                    track[
-                        "candidate_id"
-                    ]
-                    ==
-                    student_id
-                ):
+                if track["candidate_id"] == student_id:
 
-                    track[
-                        "candidate_count"
-                    ] += 1
+                    track["candidate_count"] += 1
 
                 else:
 
-                    track[
-                        "candidate_id"
-                    ] = student_id
+                    track["candidate_id"] = student_id
 
-                    track[
-                        "candidate_count"
-                    ] = 1
+                    track["candidate_count"] = 1
 
                 # ============================================
                 # CONFIRMED
                 # ============================================
 
                 if (
-                    track[
-                        "candidate_count"
-                    ]
-                    >=
-                    REQUIRED_CONFIRMATIONS
+                    track["candidate_count"]
+                    >= REQUIRED_CONFIRMATIONS
                 ):
 
-                    track[
-                        "confirmed"
-                    ] = True
+                    track["confirmed"] = True
 
-                    track[
-                        "confirmed_at"
-                    ] = now
+                    track["confirmed_at"] = now
 
-                    track[
-                        "status"
-                    ] = (
-                        "PRESENT"
-                    )
+                    track["status"] = "PRESENT"
 
-                    # ----------------------------------------
-                    # Mark attendance exactly once for this
-                    # student during THIS recognition session.
-                    # ----------------------------------------
+                    # Mark attendance once for this student
+                    # during this recognition session.
 
-                    if not track[
-                        "attendance_marked"
-                    ]:
+                    if not track["attendance_marked"]:
 
                         marked = mark_attendance(
                             student_id,
@@ -1667,20 +1490,14 @@ def main():
 
                         if marked:
 
-                            track[
-                                "attendance_marked"
-                            ] = True
+                            track["attendance_marked"] = True
 
                             total_marked += 1
 
                             print()
-                            print(
-                                "=" * 60
-                            )
+                            print("=" * 60)
 
-                            print(
-                                "ATTENDANCE MARKED"
-                            )
+                            print("ATTENDANCE MARKED")
 
                             print(
                                 "Student :",
@@ -1709,17 +1526,12 @@ def main():
                                 SESSION_NAME
                             )
 
-                            print(
-                                "=" * 60
-                            )
+                            print("=" * 60)
 
                         else:
 
-                            # This should normally only happen if
-                            # the same session record already exists.
-                            track[
-                                "attendance_marked"
-                            ] = True
+                            # The session record already exists.
+                            track["attendance_marked"] = True
 
                     draw_face(
                         frame,
@@ -1732,13 +1544,9 @@ def main():
 
                 else:
 
-                    track[
-                        "confirmed"
-                    ] = False
+                    track["confirmed"] = False
 
-                    track[
-                        "status"
-                    ] = (
+                    track["status"] = (
                         "VERIFYING "
                         f"{track['candidate_count']}/"
                         f"{REQUIRED_CONFIRMATIONS}"
@@ -1748,6 +1556,17 @@ def main():
                         frame,
                         track
                     )
+
+            # ------------------------------------------------
+            # Check stop request before displaying next frame.
+            # ------------------------------------------------
+
+            if stop_requested():
+
+                print()
+                print("Stop request received from Flask.")
+
+                break
 
             # ------------------------------------------------
             # Global status.
@@ -1799,11 +1618,7 @@ def main():
                 ),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.42,
-                (
-                    200,
-                    205,
-                    210
-                ),
+                (200, 205, 210),
                 1
             )
 
@@ -1822,41 +1637,81 @@ def main():
             )
 
             if key == ord("q"):
-
                 break
+
+    except Exception as error:
+
+        print()
+        print("Attendance system error:")
+        print(error)
+
+        raise
 
     finally:
 
-        camera.release()
+        # ----------------------------------------------------
+        # RELEASE CAMERA
+        # ----------------------------------------------------
+
+        if camera is not None:
+
+            camera.release()
+
+        # ----------------------------------------------------
+        # CLOSE OPENCV WINDOWS
+        # ----------------------------------------------------
 
         cv2.destroyAllWindows()
 
-        # Close all individual liveness detectors.
+        # ----------------------------------------------------
+        # CLOSE INDIVIDUAL LIVENESS DETECTORS
+        # ----------------------------------------------------
+
         for track in tracks.values():
 
             try:
 
-                track[
-                    "liveness_detector"
-                ].close()
+                track["liveness_detector"].close()
 
             except Exception:
 
                 pass
 
-        detector.close()
+        # ----------------------------------------------------
+        # CLOSE FACE DETECTOR
+        # ----------------------------------------------------
+
+        if detector is not None:
+
+            try:
+
+                detector.close()
+
+            except Exception as error:
+
+                print(
+                    "Detector cleanup error:",
+                    error
+                )
+
+        # ----------------------------------------------------
+        # FINAL STATUS
+        # ----------------------------------------------------
 
         print()
         print("=" * 60)
         print("ATTENDANCE SYSTEM STOPPED")
+
         print(
             "Attendance marked in this run:",
             total_marked
         )
+
         print(
             "Session:",
             SESSION_NAME
         )
+
         print("=" * 60)
 
 
