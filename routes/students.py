@@ -16,7 +16,7 @@ from flask import (
 
 from werkzeug.security import generate_password_hash
 
-from database.db import get_db_connection
+from database.database import get_db_connection
 
 from database.mysql_auth import (
     complete_student_account,

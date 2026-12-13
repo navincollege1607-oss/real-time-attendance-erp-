@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -5,120 +6,286 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>
-        {% block title %}
-        Attendance ERP
-        {% endblock %}
-    </title>
+    <title>{% block title %}Attendance ERP{% endblock %}</title>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Pixel typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+    <!-- Apply saved theme before rendering -->
+    <script>
+        (function () {
+            try {
+                const theme = localStorage.getItem("attendance-theme");
+                document.documentElement.dataset.theme =
+                    theme === "dark" ? "dark" : "light";
+            } catch (error) {
+                document.documentElement.dataset.theme = "light";
+            }
+        })();
+    </script>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}?v=3">
+
+    {% block head %}{% endblock %}
 </head>
 
 <body>
 
+    <!-- TOP NAVIGATION -->
     <header class="topbar">
 
-        <div class="brand">
-            Attendance ERP
-        </div>
+        <a href="{% if session.get('role') == 'admin' %}{{ url_for('attendance.attendance_home') }}{% elif session.get('role') == 'student' %}{{ url_for('auth.student_dashboard') }}{% else %}{{ url_for('auth.login') }}{% endif %}"
+           class="brand">
 
-        <div class="system-status">
-            Real-Time Attendance System
+            <span class="brand-mark">A</span>
+
+            <span class="brand-copy">
+                <strong>ATTENDANCE<span>ERP.</span></strong>
+                <small>REAL-TIME MANAGEMENT SYSTEM</small>
+            </span>
+
+        </a>
+
+        <div class="topbar-right">
+
+            <button type="button"
+                    class="theme-toggle"
+                    id="themeToggle"
+                    aria-label="Switch to dark mode"
+                    title="Switch theme">
+
+                <span id="themeIcon">☾</span>
+
+            </button>
+
+            <div class="system-status">
+
+                <span class="dashboard-status-dot"></span>
+
+                <span>SYSTEM ONLINE</span>
+
+            </div>
+
+            {% if session.get("user_id") %}
+
+            <div class="user-chip">
+
+                <span class="user-avatar">U</span>
+
+                <span>
+                    {{ session.get("username", "User") }}
+                </span>
+
+            </div>
+
+            {% endif %}
+
         </div>
 
     </header>
 
 
+    <!-- APPLICATION LAYOUT -->
     <div class="layout">
 
+        <!-- SIDEBAR -->
         <aside class="sidebar">
 
-            <!-- ========================= -->
-            <!-- ADMIN NAVIGATION -->
-            <!-- ========================= -->
+            <div class="sidebar-heading">
+                WORKSPACE
+            </div>
 
+
+            <!-- ADMIN NAVIGATION -->
             {% if session.get("role") == "admin" %}
 
                 <a href="{{ url_for('attendance.attendance_home') }}"
-                   class="nav-item">
-                    Dashboard
+                   class="nav-item {% if request.endpoint == 'attendance.attendance_home' %}active{% endif %}">
+
+                    <span class="nav-icon">▦</span>
+                    <span>Dashboard</span>
+
                 </a>
+
 
                 <a href="{{ url_for('students.student_list') }}"
-                   class="nav-item">
-                    Students
+                   class="nav-item {% if request.endpoint == 'students.student_list' %}active{% endif %}">
+
+                    <span class="nav-icon">♙</span>
+                    <span>Students</span>
+
                 </a>
+
 
                 <a href="{{ url_for('attendance.attendance_records') }}"
-                   class="nav-item">
-                    Attendance
+                   class="nav-item {% if request.endpoint == 'attendance.attendance_records' %}active{% endif %}">
+
+                    <span class="nav-icon">▤</span>
+                    <span>Attendance</span>
+
                 </a>
 
+
                 <a href="{{ url_for('attendance.recognition_page') }}"
-                   class="nav-item">
-                    Face Recognition
+                   class="nav-item {% if request.endpoint == 'attendance.recognition_page' %}active{% endif %}">
+
+                    <span class="nav-icon">◎</span>
+                    <span>Face Recognition</span>
+
                 </a>
 
             {% endif %}
 
 
-            <!-- ========================= -->
             <!-- STUDENT NAVIGATION -->
-            <!-- ========================= -->
-
             {% if session.get("role") == "student" %}
 
                 <a href="{{ url_for('auth.student_dashboard') }}"
-                   class="nav-item">
-                    Dashboard
+                   class="nav-item {% if request.endpoint == 'auth.student_dashboard' %}active{% endif %}">
+
+                    <span class="nav-icon">▦</span>
+                    <span>Dashboard</span>
+
                 </a>
+
 
                 <a href="{{ url_for('attendance.attendance_records') }}"
                    class="nav-item">
-                    My Attendance
+
+                    <span class="nav-icon">▤</span>
+                    <span>My Attendance</span>
+
                 </a>
 
             {% endif %}
 
 
-            <!-- ========================= -->
-            <!-- LOGOUT -->
-            <!-- ========================= -->
+            <!-- ACCOUNT NAVIGATION -->
+            <div class="sidebar-bottom">
 
-            {% if session.get("user_id") %}
+                <div class="sidebar-heading">
+                    ACCOUNT
+                </div>
 
-                <a href="{{ url_for('auth.logout') }}"
-                   class="nav-item">
-                    Logout
-                </a>
+                {% if session.get("user_id") %}
 
-            {% endif %}
+                    <a href="{{ url_for('auth.logout') }}"
+                       class="nav-item logout-link">
+
+                        <span class="nav-icon">↗</span>
+                        <span>Logout</span>
+
+                    </a>
+
+                {% endif %}
+
+
+                <div class="sidebar-footer">
+
+                    <span class="footer-status-dot"></span>
+
+                    <span>Attendance ERP</span>
+
+                    <small>VERSION 1.0</small>
+
+                </div>
+
+            </div>
 
         </aside>
 
 
-        <!-- ========================= -->
         <!-- MAIN CONTENT -->
-        <!-- ========================= -->
-
         <main class="content">
 
-            {% block content %}
-            {% endblock %}
+            <div class="content-inner">
+
+                {% block content %}
+                {% endblock %}
+
+            </div>
 
         </main>
 
     </div>
 
 
-    <!-- Main JavaScript -->
-
+    <!-- EXISTING APPLICATION JAVASCRIPT -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+
+    <!-- THEME CONTROLLER -->
+    <script>
+        (function () {
+
+            const root = document.documentElement;
+            const toggle = document.getElementById("themeToggle");
+            const icon = document.getElementById("themeIcon");
+
+            function applyTheme(theme) {
+
+                const selectedTheme =
+                    theme === "dark" ? "dark" : "light";
+
+                root.dataset.theme = selectedTheme;
+
+                if (icon) {
+                    icon.textContent =
+                        selectedTheme === "dark" ? "☀" : "☾";
+                }
+
+                if (toggle) {
+                    const label =
+                        selectedTheme === "dark"
+                            ? "Switch to light mode"
+                            : "Switch to dark mode";
+
+                    toggle.setAttribute("aria-label", label);
+                    toggle.setAttribute("title", label);
+                }
+            }
+
+            let savedTheme = "light";
+
+            try {
+                savedTheme =
+                    localStorage.getItem("attendance-theme") || "light";
+            } catch (error) {}
+
+            applyTheme(savedTheme);
+
+            if (toggle) {
+
+                toggle.addEventListener("click", function () {
+
+                    const current =
+                        root.dataset.theme || "light";
+
+                    const next =
+                        current === "dark" ? "light" : "dark";
+
+                    applyTheme(next);
+
+                    try {
+                        localStorage.setItem(
+                            "attendance-theme",
+                            next
+                        );
+                    } catch (error) {}
+
+                });
+
+            }
+
+        })();
+    </script>
 
 
     {% block scripts %}
     {% endblock %}
 
 </body>
-
 </html>

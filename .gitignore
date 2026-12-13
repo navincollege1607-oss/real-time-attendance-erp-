@@ -7,3 +7,20 @@ __pycache__/
 .vscode/
 .idea/
 *.log
+.env
+.env.*
+!.env.example
+
+*.db
+*.sqlite
+*.sqlite3
+
+*.lnk
+*.zip
+
+__pycache__/
+*.pyc
+venv/
+.venv/
+# Generated project reports
+folder_structure.txt
