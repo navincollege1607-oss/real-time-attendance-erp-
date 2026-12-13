@@ -1,3 +1,4 @@
+
 from flask import (
     Blueprint,
     render_template,
@@ -14,7 +15,6 @@ from werkzeug.security import (
 )
 
 from datetime import datetime
-
 import sqlite3
 import os
 
@@ -33,13 +33,11 @@ auth_bp = Blueprint(
 
 
 # =========================================================
-# SQLITE DATABASE PATH
+# DATABASE PATH
 # =========================================================
 
 PROJECT_ROOT = os.path.dirname(
-    os.path.dirname(
-        os.path.abspath(__file__)
-    )
+    os.path.dirname(os.path.abspath(__file__))
 )
 
 DATABASE_PATH = os.path.join(
@@ -53,735 +51,511 @@ DATABASE_PATH = os.path.join(
 # LOGIN
 # =========================================================
 
-@auth_bp.route(
-    "/login",
-    methods=["GET", "POST"]
-)
+@auth_bp.route("/login", methods=["GET", "POST"])
 def login():
 
-    # -----------------------------------------------------
-    # ALREADY LOGGED IN
-    # -----------------------------------------------------
+    if request.method == "GET" and "user_id" in session:
 
-    if request.method == "GET":
+        if session.get("role") == "admin":
+            return redirect(url_for("attendance.attendance_home"))
 
-        if "user_id" in session:
+        if session.get("role") == "student":
 
-            # ADMIN
-            if session.get("role") == "admin":
+            if not session.get("profile_completed", False):
+                return redirect(url_for("students.student_setup"))
 
-                return redirect(
-                    url_for(
-                        "attendance.attendance_home"
-                    )
-                )
-
-            # STUDENT
-            if session.get("role") == "student":
-
-                if not session.get(
-                    "profile_completed",
-                    False
-                ):
-
-                    return redirect(
-                        url_for(
-                            "students.student_setup"
-                        )
-                    )
-
-                return redirect(
-                    url_for(
-                        "auth.student_dashboard"
-                    )
-                )
-
-
-    # -----------------------------------------------------
-    # LOGIN FORM
-    # -----------------------------------------------------
+            return redirect(url_for("auth.student_dashboard"))
 
     if request.method == "POST":
 
-        username = request.form.get(
-            "username",
-            ""
-        ).strip()
-
-        password = request.form.get(
-            "password",
-            ""
-        )
-
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
 
         if not username or not password:
-
-            flash(
-                "Username and password are required.",
-                "error"
-            )
-
-            return render_template(
-                "login.html"
-            )
-
-
-        # -------------------------------------------------
-        # GET USER FROM MYSQL
-        # -------------------------------------------------
+            flash("Username and password are required.", "error")
+            return render_template("login.html")
 
         try:
-
-            user = get_user_by_username(
-                username
-            )
+            user = get_user_by_username(username)
 
         except Exception as error:
-
-            print(
-                "Login database error:",
-                error
-            )
-
-            flash(
-                "Unable to connect to the login system.",
-                "error"
-            )
-
-            return render_template(
-                "login.html"
-            )
-
+            print("Login database error:", error)
+            flash("Unable to connect to the login system.", "error")
+            return render_template("login.html")
 
         if user is None:
-
-            flash(
-                "Invalid username or password.",
-                "error"
-            )
-
-            return render_template(
-                "login.html"
-            )
-
-
-        # -------------------------------------------------
-        # VERIFY PASSWORD
-        # -------------------------------------------------
+            flash("Invalid username or password.", "error")
+            return render_template("login.html")
 
         try:
-
             password_valid = check_password_hash(
                 user["password_hash"],
                 password
             )
 
         except Exception as error:
-
-            print(
-                "Password verification error:",
-                error
-            )
-
+            print("Password verification error:", error)
             password_valid = False
 
-
         if not password_valid:
+            flash("Invalid username or password.", "error")
+            return render_template("login.html")
 
-            flash(
-                "Invalid username or password.",
-                "error"
-            )
-
-            return render_template(
-                "login.html"
-            )
-
-
-        # -------------------------------------------------
-        # CREATE SESSION
-        # -------------------------------------------------
-
+        # CREATE USER SESSION
         session.clear()
 
         session["user_id"] = user["id"]
-
         session["username"] = user["username"]
-
         session["role"] = user["role"]
-
         session["student_id"] = user["student_id"]
-
         session["profile_completed"] = bool(
             user["profile_completed"]
         )
 
-
-        # -------------------------------------------------
-        # ADMIN LOGIN
-        # -------------------------------------------------
-
+        # ADMIN
         if user["role"] == "admin":
 
-            print(
-                f"Admin login: {user['username']}"
-            )
+            print(f"Admin login: {user['username']}")
 
             return redirect(
-                url_for(
-                    "attendance.attendance_home"
-                )
+                url_for("attendance.attendance_home")
             )
 
-
-        # -------------------------------------------------
-        # STUDENT LOGIN
-        # -------------------------------------------------
-
+        # STUDENT
         if user["role"] == "student":
 
             print(
-                f"Student login: "
-                f"{user['username']} | "
-                f"Student ID: "
-                f"{user['student_id']}"
+                f"Student login: {user['username']} | "
+                f"Student ID: {user['student_id']}"
             )
-
-
-            # Student account exists but profile
-            # has not been linked yet.
 
             if not user["profile_completed"]:
-
                 return redirect(
-                    url_for(
-                        "students.student_setup"
-                    )
+                    url_for("students.student_setup")
                 )
-
-
-            # Completed student account
 
             return redirect(
-                url_for(
-                    "auth.student_dashboard"
-                )
+                url_for("auth.student_dashboard")
             )
-
-
-        # -------------------------------------------------
-        # INVALID ROLE
-        # -------------------------------------------------
 
         session.clear()
 
-        flash(
-            "Invalid account role.",
-            "error"
-        )
+        flash("Invalid account role.", "error")
+        return render_template("login.html")
 
-        return render_template(
-            "login.html"
-        )
-
-
-    return render_template(
-        "login.html"
-    )
+    return render_template("login.html")
 
 
 # =========================================================
 # STUDENT ACCOUNT REGISTRATION
 # =========================================================
 
-@auth_bp.route(
-    "/register",
-    methods=["GET", "POST"]
-)
+@auth_bp.route("/register", methods=["GET", "POST"])
 def register():
 
     if request.method == "POST":
 
-        username = request.form.get(
-            "username",
-            ""
-        ).strip()
-
-        password = request.form.get(
-            "password",
-            ""
-        )
-
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
         confirm_password = request.form.get(
             "confirm_password",
             ""
         )
 
-
-        # -------------------------------------------------
-        # USERNAME VALIDATION
-        # -------------------------------------------------
-
         if not username:
-
-            flash(
-                "Username is required.",
-                "error"
-            )
-
-            return render_template(
-                "register.html"
-            )
-
-
-        # -------------------------------------------------
-        # PASSWORD VALIDATION
-        # -------------------------------------------------
+            flash("Username is required.", "error")
+            return render_template("register.html")
 
         if len(password) < 6:
-
             flash(
                 "Password must contain at least 6 characters.",
                 "error"
             )
-
-            return render_template(
-                "register.html"
-            )
-
+            return render_template("register.html")
 
         if password != confirm_password:
-
-            flash(
-                "Passwords do not match.",
-                "error"
-            )
-
-            return render_template(
-                "register.html"
-            )
-
-
-        # -------------------------------------------------
-        # CHECK USERNAME
-        # -------------------------------------------------
+            flash("Passwords do not match.", "error")
+            return render_template("register.html")
 
         try:
-
             if username_exists(username):
-
-                flash(
-                    "Username already exists.",
-                    "error"
-                )
-
-                return render_template(
-                    "register.html"
-                )
+                flash("Username already exists.", "error")
+                return render_template("register.html")
 
         except Exception as error:
+            print("Username check error:", error)
+            flash("Unable to check username.", "error")
+            return render_template("register.html")
 
-            print(
-                "Username check error:",
-                error
-            )
-
-            flash(
-                "Unable to check username.",
-                "error"
-            )
-
-            return render_template(
-                "register.html"
-            )
-
-
-        # -------------------------------------------------
-        # CREATE PASSWORD HASH
-        # -------------------------------------------------
-
-        password_hash = generate_password_hash(
-            password
-        )
-
-
-        # -------------------------------------------------
-        # CREATE STUDENT ACCOUNT
-        # -------------------------------------------------
+        password_hash = generate_password_hash(password)
 
         try:
-
             create_student_account(
                 username,
                 password_hash
             )
 
         except Exception as error:
-
-            print(
-                "Student account creation error:",
-                error
-            )
-
-            flash(
-                "Could not create account.",
-                "error"
-            )
-
-            return render_template(
-                "register.html"
-            )
-
+            print("Student account creation error:", error)
+            flash("Could not create account.", "error")
+            return render_template("register.html")
 
         flash(
             "Account created successfully. Please log in.",
             "success"
         )
 
-        return redirect(
-            url_for(
-                "auth.login"
-            )
-        )
+        return redirect(url_for("auth.login"))
 
-
-    return render_template(
-        "register.html"
-    )
+    return render_template("register.html")
 
 
 # =========================================================
 # STUDENT DASHBOARD
 # =========================================================
 
-@auth_bp.route(
-    "/student-dashboard"
-)
+@auth_bp.route("/student-dashboard")
 def student_dashboard():
 
-    # -----------------------------------------------------
     # LOGIN CHECK
-    # -----------------------------------------------------
-
     if "user_id" not in session:
+        return redirect(url_for("auth.login"))
 
-        return redirect(
-            url_for(
-                "auth.login"
-            )
-        )
-
-
-    # -----------------------------------------------------
     # STUDENT ONLY
-    # -----------------------------------------------------
-
     if session.get("role") != "student":
+        return redirect(url_for("attendance.attendance_home"))
 
-        return redirect(
-            url_for(
-                "attendance.attendance_home"
-            )
-        )
-
-
-    # -----------------------------------------------------
     # PROFILE COMPLETION CHECK
-    # -----------------------------------------------------
+    if not session.get("profile_completed", False):
+        return redirect(url_for("students.student_setup"))
 
-    if not session.get(
-        "profile_completed",
-        False
-    ):
-
-        return redirect(
-            url_for(
-                "students.student_setup"
-            )
-        )
-
-
-    student_id = session.get(
-        "student_id"
-    )
-
+    student_id = session.get("student_id")
 
     if not student_id:
+        return redirect(url_for("students.student_setup"))
 
-        return redirect(
-            url_for(
-                "students.student_setup"
-            )
-        )
-
-
-    # -----------------------------------------------------
-    # CONNECT TO SQLITE
-    # -----------------------------------------------------
-
-    connection = sqlite3.connect(
-        DATABASE_PATH
-    )
-
+    connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
 
-    cursor = connection.cursor()
+    try:
+        cursor = connection.cursor()
 
+        # -------------------------------------------------
+        # STUDENT INFORMATION
+        # -------------------------------------------------
 
-    # =====================================================
-    # STUDENT INFORMATION
-    # =====================================================
+        cursor.execute("""
+            SELECT
+                student_id,
+                name,
+                department,
+                course,
+                year,
+                email,
+                phone
+            FROM students
+            WHERE student_id = ?
+            LIMIT 1
+        """, (student_id,))
 
-    cursor.execute("""
-        SELECT
-            student_id,
-            name,
-            department,
-            course,
-            year,
-            email,
-            phone
-        FROM students
-        WHERE student_id = ?
-        LIMIT 1
-    """, (student_id,))
+        student = cursor.fetchone()
 
+        if student is None:
+            return redirect(url_for("students.student_setup"))
 
-    student = cursor.fetchone()
+        # -------------------------------------------------
+        # TOTAL PRESENT RECORDS
+        # -------------------------------------------------
 
+        cursor.execute("""
+            SELECT COUNT(*)
+            FROM attendance
+            WHERE student_id = ?
+              AND status = 'Present'
+        """, (student_id,))
 
-    if student is None:
+        present_count = cursor.fetchone()[0]
 
-        connection.close()
+        # -------------------------------------------------
+        # DISTINCT DAYS STUDENT WAS PRESENT
+        # -------------------------------------------------
 
-        return redirect(
-            url_for(
-                "students.student_setup"
+        cursor.execute("""
+            SELECT COUNT(DISTINCT date)
+            FROM attendance
+            WHERE student_id = ?
+              AND status = 'Present'
+        """, (student_id,))
+
+        present_days = cursor.fetchone()[0]
+
+        # -------------------------------------------------
+        # DISTINCT DATES WITH ATTENDANCE ACTIVITY
+        # Across the attendance table, not just this student.
+        # This is a proxy for recorded class days, not a
+        # formal timetable or verified absence register.
+        # -------------------------------------------------
+
+        cursor.execute("""
+            SELECT COUNT(DISTINCT date)
+            FROM attendance
+        """)
+
+        recorded_class_days = cursor.fetchone()[0]
+
+        attendance_percentage = (
+            round(
+                (present_days / recorded_class_days) * 100,
+                1
             )
+            if recorded_class_days > 0
+            else 0
         )
 
+        # -------------------------------------------------
+        # TODAY'S ATTENDANCE
+        # -------------------------------------------------
 
-    # =====================================================
-    # TOTAL PRESENT RECORDS
-    # =====================================================
+        today = datetime.now().strftime("%Y-%m-%d")
 
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM attendance
-        WHERE student_id = ?
-        AND status = 'Present'
-    """, (student_id,))
+        cursor.execute("""
+            SELECT COUNT(*)
+            FROM attendance
+            WHERE student_id = ?
+              AND date = ?
+              AND status = 'Present'
+        """, (student_id, today))
 
+        present_today = cursor.fetchone()[0]
 
-    present_count = cursor.fetchone()[0]
+        # -------------------------------------------------
+        # RECENT ATTENDANCE
+        # -------------------------------------------------
 
+        cursor.execute("""
+            SELECT
+                date,
+                time,
+                status,
+                session
+            FROM attendance
+            WHERE student_id = ?
+            ORDER BY date DESC, time DESC
+            LIMIT 10
+        """, (student_id,))
 
-    # =====================================================
-    # TOTAL PRESENT DAYS
-    # =====================================================
+        recent_attendance = cursor.fetchall()
 
-    cursor.execute("""
-        SELECT COUNT(DISTINCT date)
-        FROM attendance
-        WHERE student_id = ?
-        AND status = 'Present'
-    """, (student_id,))
+        # -------------------------------------------------
+        # SESSION-WISE ATTENDANCE
+        # -------------------------------------------------
 
+        cursor.execute("""
+            SELECT
+                session,
+                COUNT(*) AS attended
+            FROM attendance
+            WHERE student_id = ?
+              AND status = 'Present'
+            GROUP BY session
+            ORDER BY session
+        """, (student_id,))
 
-    present_days = cursor.fetchone()[0]
+        session_rows = cursor.fetchall()
 
+        session_attendance = []
 
-    # =====================================================
-    # TOTAL RECORDED CLASS DAYS
-    # =====================================================
+        for row in session_rows:
 
-    cursor.execute("""
-        SELECT COUNT(DISTINCT date)
-        FROM attendance
-    """)
+            session_attendance.append({
+                "session": (
+                    row["session"]
+                    if row["session"]
+                    else "General Session"
+                ),
+                "attended": row["attended"]
+            })
 
+        # -------------------------------------------------
+        # MONTH OPTIONS: CURRENT MONTH + PREVIOUS FIVE
+        # -------------------------------------------------
 
-    recorded_class_days = cursor.fetchone()[0]
+        now = datetime.now()
+        month_options = []
 
+        for offset in range(5, -1, -1):
 
-    # =====================================================
-    # ATTENDANCE PERCENTAGE
-    # =====================================================
+            month_number = now.month - offset
+            year_number = now.year
 
-    if recorded_class_days > 0:
+            while month_number <= 0:
+                month_number += 12
+                year_number -= 1
 
-        attendance_percentage = round(
-            (
-                present_days
-                / recorded_class_days
-            ) * 100,
-            1
+            month_start = datetime(
+                year_number,
+                month_number,
+                1
+            )
+
+            if month_number == 12:
+                month_end = datetime(
+                    year_number + 1,
+                    1,
+                    1
+                )
+            else:
+                month_end = datetime(
+                    year_number,
+                    month_number + 1,
+                    1
+                )
+
+            month_options.append({
+                "value": month_start.strftime("%Y-%m"),
+                "label": month_start.strftime("%B %Y"),
+                "start": month_start.strftime("%Y-%m-%d"),
+                "end": month_end.strftime("%Y-%m-%d")
+            })
+
+        # -------------------------------------------------
+        # VALIDATE SELECTED MONTH
+        # -------------------------------------------------
+
+        current_month = now.strftime("%Y-%m")
+
+        selected_month = request.args.get(
+            "month",
+            current_month
         )
 
-    else:
+        available_months = {
+            item["value"]: item
+            for item in month_options
+        }
 
-        attendance_percentage = 0
+        if selected_month not in available_months:
+            selected_month = current_month
 
+        selected_month_data = available_months[
+            selected_month
+        ]
 
-    # =====================================================
-    # TODAY
-    # =====================================================
+        month_start_date = selected_month_data["start"]
+        month_end_date = selected_month_data["end"]
 
-    today = datetime.now().strftime(
-        "%Y-%m-%d"
-    )
+        # -------------------------------------------------
+        # RECORDED CLASS DAYS IN SELECTED MONTH
+        # -------------------------------------------------
 
+        cursor.execute("""
+            SELECT COUNT(DISTINCT date)
+            FROM attendance
+            WHERE date >= ?
+              AND date < ?
+        """, (
+            month_start_date,
+            month_end_date
+        ))
 
-    # =====================================================
-    # TODAY'S ATTENDANCE
-    # =====================================================
+        monthly_class_days = cursor.fetchone()[0]
 
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM attendance
-        WHERE student_id = ?
-        AND date = ?
-        AND status = 'Present'
-    """, (
-        student_id,
-        today
-    ))
+        # -------------------------------------------------
+        # STUDENT PRESENT DAYS IN SELECTED MONTH
+        # -------------------------------------------------
 
+        cursor.execute("""
+            SELECT COUNT(DISTINCT date)
+            FROM attendance
+            WHERE student_id = ?
+              AND status = 'Present'
+              AND date >= ?
+              AND date < ?
+        """, (
+            student_id,
+            month_start_date,
+            month_end_date
+        ))
 
-    present_today = cursor.fetchone()[0]
+        monthly_present = cursor.fetchone()[0]
 
+        # -------------------------------------------------
+        # DATES NOT MARKED PRESENT
+        # These are not confirmed absences.
+        # -------------------------------------------------
 
-    # =====================================================
-    # RECENT ATTENDANCE
-    # =====================================================
-
-    cursor.execute("""
-        SELECT
-            date,
-            time,
-            status,
-            session
-        FROM attendance
-        WHERE student_id = ?
-        ORDER BY
-            date DESC,
-            time DESC
-        LIMIT 10
-    """, (student_id,))
-
-
-    recent_attendance = cursor.fetchall()
-
-
-    # =====================================================
-    # SESSION-WISE ATTENDANCE
-    # =====================================================
-
-    cursor.execute("""
-        SELECT
-            session,
-            COUNT(*) AS attended
-        FROM attendance
-        WHERE student_id = ?
-        AND status = 'Present'
-        GROUP BY session
-        ORDER BY session
-    """, (student_id,))
-
-
-    session_rows = cursor.fetchall()
-
-
-    session_attendance = []
-
-
-    for row in session_rows:
-
-        session_name = (
-            row["session"]
-            if row["session"]
-            else "General Session"
+        monthly_not_marked = max(
+            monthly_class_days - monthly_present,
+            0
         )
 
+        monthly_percentage = (
+            round(
+                (monthly_present / monthly_class_days) * 100,
+                1
+            )
+            if monthly_class_days > 0
+            else 0
+        )
 
-        session_attendance.append({
+        selected_month_label = selected_month_data["label"]
 
-            "session": session_name,
+        print(
+            "Opening student dashboard:",
+            session.get("username"),
+            "| Student ID:",
+            student_id
+        )
 
-            "attended": row["attended"]
+        return render_template(
+            "student_dashboard.html",
 
-        })
+            student=student,
 
+            present_count=present_count,
+            present_days=present_days,
+            recorded_class_days=recorded_class_days,
+            attendance_percentage=attendance_percentage,
+            present_today=present_today,
 
-    # =====================================================
-    # CLOSE DATABASE
-    # =====================================================
+            recent_attendance=recent_attendance,
+            session_attendance=session_attendance,
 
-    connection.close()
+            month_options=month_options,
+            selected_month=selected_month,
+            selected_month_label=selected_month_label,
 
+            monthly_class_days=monthly_class_days,
+            monthly_present=monthly_present,
+            monthly_not_marked=monthly_not_marked,
+            monthly_percentage=monthly_percentage
+        )
 
-    # =====================================================
-    # RENDER STUDENT DASHBOARD
-    # =====================================================
-
-    print(
-        "Opening student dashboard:",
-        session.get("username"),
-        "| Student ID:",
-        student_id
-    )
-
-
-    return render_template(
-        "student_dashboard.html",
-
-        student=student,
-
-        present_count=present_count,
-
-        present_days=present_days,
-
-        recorded_class_days=recorded_class_days,
-
-        attendance_percentage=attendance_percentage,
-
-        present_today=present_today,
-
-        recent_attendance=recent_attendance,
-
-        session_attendance=session_attendance
-    )
+    finally:
+        connection.close()
 
 
 # =========================================================
 # STUDENT DASHBOARD DATA
 # =========================================================
 
-@auth_bp.route(
-    "/student-dashboard-data"
-)
+@auth_bp.route("/student-dashboard-data")
 def student_dashboard_data():
 
     if "user_id" not in session:
-
         return {
             "success": False,
             "message": "Login required."
         }, 401
 
-
     if session.get("role") != "student":
-
         return {
             "success": False,
             "message": "Student access required."
         }, 403
 
-
     return redirect(
-        url_for(
-            "auth.student_dashboard"
-        )
+        url_for("auth.student_dashboard")
     )
 
 
@@ -789,9 +563,7 @@ def student_dashboard_data():
 # LOGOUT
 # =========================================================
 
-@auth_bp.route(
-    "/logout"
-)
+@auth_bp.route("/logout")
 def logout():
 
     session.clear()
@@ -801,8 +573,4 @@ def logout():
         "success"
     )
 
-    return redirect(
-        url_for(
-            "auth.login"
-        )
-    )
+    return redirect(url_for("auth.login"))

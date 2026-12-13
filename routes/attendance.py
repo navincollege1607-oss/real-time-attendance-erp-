@@ -16,7 +16,7 @@ from flask import (
     session
 )
 
-from database.db import get_db_connection
+from database.database import get_db_connection
 
 from auth.decorators import (
     login_required,

@@ -8,7 +8,7 @@ from datetime import datetime
 from recognition.face_detector import FaceDetector
 from recognition.face_recognizer import FaceRecognizer
 from liveness.liveness_detector import LivenessDetector
-from database.db import get_db_connection
+from database.database import get_db_connection
 
 
 # ============================================================
