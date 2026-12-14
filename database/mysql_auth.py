@@ -1,9 +1,6 @@
 import os
-
 import mysql.connector
-
 from dotenv import load_dotenv
-
 
 load_dotenv()
 
@@ -13,31 +10,21 @@ load_dotenv()
 # ============================================================
 
 def get_auth_connection():
+    conn_kwargs = {
+        "host": os.getenv("MYSQL_HOST", "localhost").strip(),
+        "port": int(os.getenv("MYSQL_PORT", "3306").strip()),
+        "user": os.getenv("MYSQL_USER", "root").strip(),
+        "password": os.getenv("MYSQL_PASSWORD", ""),
+        "database": os.getenv("MYSQL_DATABASE", "attendance_login").strip(),
+    }
 
-    return mysql.connector.connect(
-        host=os.getenv(
-            "MYSQL_HOST",
-            "localhost"
-        ),
-        port=int(
-            os.getenv(
-                "MYSQL_PORT",
-                "3306"
-            )
-        ),
-        user=os.getenv(
-            "MYSQL_USER",
-            "root"
-        ),
-        password=os.getenv(
-            "MYSQL_PASSWORD",
-            ""
-        ),
-        database=os.getenv(
-            "MYSQL_DATABASE",
-            "attendance_login"
-        )
-    )
+    # TiDB Cloud requires TLS/SSL; Render's Linux container needs the system CA bundle path
+    linux_ca = "/etc/ssl/certs/ca-certificates.crt"
+    if os.path.exists(linux_ca):
+        conn_kwargs["ssl_ca"] = linux_ca
+        conn_kwargs["ssl_verify_cert"] = True
+
+    return mysql.connector.connect(**conn_kwargs)
 
 
 # ============================================================
@@ -45,14 +32,10 @@ def get_auth_connection():
 # ============================================================
 
 def get_user_by_username(username):
-
     connection = get_auth_connection()
-    cursor = connection.cursor(
-        dictionary=True
-    )
+    cursor = connection.cursor(dictionary=True)
 
     try:
-
         cursor.execute(
             """
             SELECT
@@ -73,7 +56,6 @@ def get_user_by_username(username):
         return cursor.fetchone()
 
     finally:
-
         cursor.close()
         connection.close()
 
@@ -83,14 +65,10 @@ def get_user_by_username(username):
 # ============================================================
 
 def get_user_by_id(user_id):
-
     connection = get_auth_connection()
-    cursor = connection.cursor(
-        dictionary=True
-    )
+    cursor = connection.cursor(dictionary=True)
 
     try:
-
         cursor.execute(
             """
             SELECT
@@ -111,7 +89,6 @@ def get_user_by_id(user_id):
         return cursor.fetchone()
 
     finally:
-
         cursor.close()
         connection.close()
 
@@ -121,12 +98,10 @@ def get_user_by_id(user_id):
 # ============================================================
 
 def username_exists(username):
-
     connection = get_auth_connection()
     cursor = connection.cursor()
 
     try:
-
         cursor.execute(
             """
             SELECT id
@@ -140,7 +115,6 @@ def username_exists(username):
         return cursor.fetchone() is not None
 
     finally:
-
         cursor.close()
         connection.close()
 
@@ -149,16 +123,11 @@ def username_exists(username):
 # CREATE STUDENT ACCOUNT
 # ============================================================
 
-def create_student_account(
-    username,
-    password_hash
-):
-
+def create_student_account(username, password_hash):
     connection = get_auth_connection()
     cursor = connection.cursor()
 
     try:
-
         cursor.execute(
             """
             INSERT INTO users
@@ -178,24 +147,17 @@ def create_student_account(
                 FALSE
             )
             """,
-            (
-                username,
-                password_hash
-            )
+            (username, password_hash)
         )
 
         connection.commit()
-
         return cursor.lastrowid
 
     except Exception:
-
         connection.rollback()
-
         raise
 
     finally:
-
         cursor.close()
         connection.close()
 
@@ -204,16 +166,11 @@ def create_student_account(
 # COMPLETE STUDENT ACCOUNT
 # ============================================================
 
-def complete_student_account(
-    user_id,
-    student_id
-):
-
+def complete_student_account(user_id, student_id):
     connection = get_auth_connection()
     cursor = connection.cursor()
 
     try:
-
         cursor.execute(
             """
             UPDATE users
@@ -224,22 +181,16 @@ def complete_student_account(
                 id = %s
                 AND role = 'student'
             """,
-            (
-                student_id,
-                user_id
-            )
+            (student_id, user_id)
         )
 
         connection.commit()
 
     except Exception:
-
         connection.rollback()
-
         raise
 
     finally:
-
         cursor.close()
         connection.close()
 
@@ -249,12 +200,10 @@ def complete_student_account(
 # ============================================================
 
 def delete_user_by_id(user_id):
-
     connection = get_auth_connection()
     cursor = connection.cursor()
 
     try:
-
         cursor.execute(
             """
             DELETE FROM users
@@ -266,13 +215,10 @@ def delete_user_by_id(user_id):
         connection.commit()
 
     except Exception:
-
         connection.rollback()
-
         raise
 
     finally:
-
         cursor.close()
         connection.close()
 
@@ -292,12 +238,10 @@ def delete_user_by_id(user_id):
 # ============================================================
 
 def delete_student_account(student_id):
-
     connection = get_auth_connection()
     cursor = connection.cursor()
 
     try:
-
         cursor.execute(
             """
             DELETE FROM users
@@ -311,13 +255,10 @@ def delete_student_account(student_id):
         connection.commit()
 
     except Exception:
-
         connection.rollback()
-
         raise
 
     finally:
-
         cursor.close()
         connection.close()
 
@@ -326,16 +267,11 @@ def delete_student_account(student_id):
 # CREATE ADMIN ACCOUNT
 # ============================================================
 
-def create_admin_account(
-    username,
-    password_hash
-):
-
+def create_admin_account(username, password_hash):
     connection = get_auth_connection()
     cursor = connection.cursor()
 
     try:
-
         cursor.execute(
             """
             INSERT INTO users
@@ -355,23 +291,16 @@ def create_admin_account(
                 TRUE
             )
             """,
-            (
-                username,
-                password_hash
-            )
+            (username, password_hash)
         )
 
         connection.commit()
-
         return cursor.lastrowid
 
     except Exception:
-
         connection.rollback()
-
         raise
 
     finally:
-
         cursor.close()
         connection.close()
