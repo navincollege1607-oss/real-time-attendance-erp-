@@ -1,5 +1,10 @@
+
+import os
 import mysql.connector
+from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash
+
+load_dotenv()
 
 print()
 print("==========================================")
@@ -7,49 +12,48 @@ print("          CREATE ADMIN ACCOUNT")
 print("==========================================")
 print()
 
-mysql_password = input("MySQL root password: ")
-
 username = input("Admin username: ").strip()
 admin_password = input("Admin login password: ")
 
 if not username:
-    print("❌ Username cannot be empty.")
+    print("Username cannot be empty.")
     exit()
 
 if not admin_password:
-    print("❌ Admin password cannot be empty.")
+    print("Admin password cannot be empty.")
     exit()
 
-connection = mysql.connector.connect(
-    host="localhost",
-    port=3306,
-    user="root",
-    password=mysql_password,
-    database="attendance_login"
-)
+try:
+    connection = mysql.connector.connect(
+        host=os.getenv("MYSQL_HOST", "localhost"),
+        port=int(os.getenv("MYSQL_PORT", "3306")),
+        user=os.getenv("MYSQL_USER", "root"),
+        password=os.getenv("MYSQL_PASSWORD"),
+        database=os.getenv("MYSQL_DATABASE", "attendance_login")
+    )
 
-cursor = connection.cursor()
+    cursor = connection.cursor()
 
-password_hash = generate_password_hash(admin_password)
+    password_hash = generate_password_hash(admin_password)
 
-cursor.execute("""
-    INSERT INTO users
-    (username, password_hash, role, student_id, profile_completed)
-    VALUES (%s, %s, 'admin', NULL, TRUE)
-""", (
-    username,
-    password_hash
-))
+    cursor.execute("""
+        INSERT INTO users
+        (username, password_hash, role, student_id, profile_completed)
+        VALUES (%s, %s, 'admin', NULL, TRUE)
+    """, (username, password_hash))
 
-connection.commit()
+    connection.commit()
 
-print()
-print("==========================================")
-print("Admin account created successfully.")
-print("Username:", username)
-print("Role: admin")
-print("==========================================")
-print()
+    print("\nAdmin account created successfully.")
+    print("Username:", username)
+    print("Role: admin")
 
-cursor.close()
-connection.close()
+except mysql.connector.Error as error:
+    print("\nMySQL Error:", error)
+
+finally:
+    if 'cursor' in locals():
+        cursor.close()
+
+    if 'connection' in locals() and connection.is_connected():
+        connection.close()

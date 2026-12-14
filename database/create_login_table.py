@@ -1,40 +1,51 @@
+
+import os
 import mysql.connector
+from dotenv import load_dotenv
+from pathlib import Path
 
-print()
-print("==========================================")
-print("     CREATE MYSQL LOGIN TABLE")
-print("==========================================")
-print()
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
-password = input("MySQL password: ")
+connection = None
+cursor = None
 
-connection = mysql.connector.connect(
-    host="localhost",
-    port=3306,
-    user="root",
-    password=password,
-    database="attendance_login"
-)
-
-cursor = connection.cursor()
-
-cursor.execute("""
-    CREATE TABLE IF NOT EXISTS users (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        username VARCHAR(100) NOT NULL UNIQUE,
-        password_hash VARCHAR(255) NOT NULL,
-        role ENUM('admin', 'student') NOT NULL,
-        student_id VARCHAR(100) NULL UNIQUE,
-        profile_completed BOOLEAN NOT NULL DEFAULT FALSE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+try:
+    connection = mysql.connector.connect(
+        host=os.getenv("MYSQL_HOST", "localhost"),
+        port=int(os.getenv("MYSQL_PORT", "3306")),
+        user=os.getenv("MYSQL_USER", "root"),
+        password=os.getenv("MYSQL_PASSWORD"),
+        database=os.getenv("MYSQL_DATABASE", "attendance_login")
     )
-""")
 
-connection.commit()
+    cursor = connection.cursor()
 
-print()
-print("Users table created successfully.")
-print()
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            username VARCHAR(100) NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            role VARCHAR(30) NOT NULL DEFAULT 'student',
+            student_id INT DEFAULT NULL,
+            profile_completed BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
 
-cursor.close()
-connection.close()
+    connection.commit()
+
+    print("\n===================================")
+    print("MySQL connected successfully!")
+    print("Users table created/verified.")
+    print("===================================")
+
+except mysql.connector.Error as error:
+    print("MySQL Error:", error)
+
+finally:
+    if cursor:
+        cursor.close()
+
+    if connection and connection.is_connected():
+        connection.close()
