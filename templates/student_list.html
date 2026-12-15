@@ -1,381 +1,468 @@
+
 <!DOCTYPE html>
 <html lang="en">
-<head>
 
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Students - Attendance ERP</title>
-
-    <link
-        rel="stylesheet"
-        href="{{ url_for('static', filename='css/style.css') }}"
-    >
+    <title>Students | Attendance ERP</title>
 
     <style>
-
-        .students-page {
-            padding: 10px;
+        * {
+            box-sizing: border-box;
         }
 
-        .page-header {
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Arial, Helvetica, sans-serif;
+            background: linear-gradient(135deg, #eef4ff, #f8fbff);
+            color: #172033;
+        }
+
+        .page {
+            width: 100%;
+            max-width: 1250px;
+            margin: auto;
+            padding: 30px 20px 50px;
+        }
+
+        .header {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
             margin-bottom: 25px;
         }
 
-        .page-header h1 {
+        .header h1 {
+            margin: 0 0 7px;
+            font-size: 30px;
+        }
+
+        .header p {
             margin: 0;
-            font-size: 28px;
+            color: #667085;
         }
 
-        .page-header p {
-            margin-top: 6px;
-            color: #6b7280;
+        .add-button {
+            display: inline-block;
+            padding: 12px 18px;
+            border-radius: 10px;
+            background: #2563eb;
+            color: white;
+            text-decoration: none;
+            font-weight: 700;
+            transition: 0.2s;
         }
 
-        .student-table-container {
+        .add-button:hover {
+            background: #1d4ed8;
+        }
+
+        .card {
             background: white;
-            border-radius: 14px;
-            overflow: hidden;
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.06);
+            border-radius: 18px;
+            padding: 22px;
+            box-shadow: 0 10px 35px rgba(20, 40, 80, 0.08);
         }
 
-        .student-table {
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .table-title {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .search-box {
+            width: 100%;
+            max-width: 300px;
+            padding: 11px 13px;
+            border: 1px solid #d9e0ec;
+            border-radius: 10px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .search-box:focus {
+            border-color: #4f7cff;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
             width: 100%;
             border-collapse: collapse;
+            min-width: 850px;
         }
 
-        .student-table th {
-            background: #f5f7fb;
-            padding: 15px;
+        th {
+            padding: 15px 12px;
             text-align: left;
-            font-size: 14px;
-            color: #4b5563;
+            background: #f8fafc;
+            color: #475467;
+            font-size: 13px;
+            white-space: nowrap;
+            border-bottom: 1px solid #eaecf0;
         }
 
-        .student-table td {
-            padding: 15px;
-            border-top: 1px solid #edf0f5;
+        td {
+            padding: 15px 12px;
+            border-bottom: 1px solid #eaecf0;
             font-size: 14px;
+            vertical-align: middle;
         }
 
-        .student-table tr:hover {
-            background: #fafbfc;
+        tbody tr:hover {
+            background: #f9fbff;
         }
 
         .student-id {
-            font-weight: 600;
-            color: #315efb;
+            font-weight: 700;
+            color: #2563eb;
         }
 
-        .action-buttons {
+        .student-name {
+            font-weight: 700;
+            color: #172033;
+        }
+
+        .email {
+            color: #667085;
+        }
+
+        .actions {
             display: flex;
+            align-items: center;
             gap: 8px;
         }
 
-        .view-btn {
+        .action-button {
             display: inline-block;
-            padding: 8px 13px;
-            background: #315efb;
-            color: white;
+            padding: 8px 11px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
             text-decoration: none;
-            border-radius: 7px;
-            font-size: 13px;
-        }
-
-        .view-btn:hover {
-            background: #244bd1;
-        }
-
-        .delete-btn {
             border: none;
-            padding: 8px 13px;
-            background: #dc3545;
-            color: white;
-            border-radius: 7px;
-            font-size: 13px;
             cursor: pointer;
         }
 
-        .delete-btn:hover {
-            background: #b52a37;
+        .view-button {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .view-button:hover {
+            background: #dbeafe;
+        }
+
+        .delete-button {
+            background: #fef3f2;
+            color: #b42318;
+        }
+
+        .delete-button:hover {
+            background: #fee4e2;
         }
 
         .empty-state {
-            padding: 50px;
             text-align: center;
-            color: #6b7280;
+            padding: 55px 20px;
+            color: #667085;
         }
 
         .empty-state h3 {
-            margin-bottom: 8px;
-            color: #374151;
+            margin: 0 0 10px;
+            color: #172033;
         }
 
-        @media (max-width: 900px) {
-
-            .student-table-container {
-                overflow-x: auto;
-            }
-
-            .student-table {
-                min-width: 900px;
-            }
-
+        .empty-state p {
+            margin: 0 0 20px;
         }
 
+        .message {
+            padding: 13px 16px;
+            border-radius: 10px;
+            margin-bottom: 18px;
+            font-size: 14px;
+        }
+
+        .success-message {
+            background: #ecfdf3;
+            color: #067647;
+        }
+
+        .error-message {
+            background: #fef3f2;
+            color: #b42318;
+        }
+
+        .count {
+            font-size: 13px;
+            color: #667085;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 650px) {
+            .page {
+                padding: 20px 12px 35px;
+            }
+
+            .header h1 {
+                font-size: 25px;
+            }
+
+            .card {
+                padding: 15px;
+            }
+
+            .search-box {
+                max-width: 100%;
+            }
+        }
     </style>
-
 </head>
 
 <body>
 
-    <header class="topbar">
+<div class="page">
 
-        <div class="brand">
-            Attendance ERP
+    <div class="header">
+
+        <div>
+            <h1>Students</h1>
+            <p>Manage registered students and their information.</p>
         </div>
 
-        <div class="system-status">
-            Real-Time Attendance System
-        </div>
+        <a href="{{ url_for('students.add_student') }}" class="add-button">
+            + Add Student
+        </a>
 
-    </header>
+    </div>
 
-
-    <div class="layout">
-
-        <aside class="sidebar">
-
-            <a
-                href="{{ url_for('attendance.attendance_home') }}"
-                class="nav-item"
-            >
-                Dashboard
-            </a>
-
-            <a
-                href="{{ url_for('students.student_list') }}"
-                class="nav-item"
-            >
-                Students
-            </a>
-
-            <a
-                href="{{ url_for('attendance.attendance_records') }}"
-                class="nav-item"
-            >
-                Attendance
-            </a>
-
-            <a
-                href="{{ url_for('attendance.recognition_page') }}"
-                class="nav-item"
-            >
-                Face Recognition
-            </a>
-
-        </aside>
-
-
-        <main class="content">
-
-            <div class="students-page">
-
-                <div class="page-header">
-
-                    <div>
-                        <h1>Students</h1>
-
-                        <p>
-                            Manage registered students and their ERP records.
-                        </p>
-                    </div>
-
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="message {% if category == 'success' %}success-message{% else %}error-message{% endif %}">
+                    {{ message }}
                 </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
 
+    <div class="card">
 
-                <div class="student-table-container">
+        <div class="table-header">
 
-                    {% if students %}
+            <div class="table-title">
+                Registered Students
+            </div>
 
-                    <table class="student-table">
+            <input
+                type="search"
+                id="studentSearch"
+                class="search-box"
+                placeholder="Search students..."
+                autocomplete="off"
+            >
 
-                        <thead>
+        </div>
 
-                            <tr>
+        {% if students %}
 
-                                <th>
-                                    Student ID
-                                </th>
+            <div class="table-wrapper">
 
-                                <th>
-                                    Name
-                                </th>
+                <table id="studentTable">
 
-                                <th>
-                                    Department
-                                </th>
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Department</th>
+                            <th>Course</th>
+                            <th>Year</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
 
-                                <th>
-                                    Course
-                                </th>
+                    <tbody>
 
-                                <th>
-                                    Year
-                                </th>
+                        {% for student in students %}
 
-                                <th>
-                                    Email
-                                </th>
+                            <tr class="student-row">
 
-                                <th>
-                                    Phone
-                                </th>
-
-                                <th>
-                                    Actions
-                                </th>
-
-                            </tr>
-
-                        </thead>
-
-
-                        <tbody>
-
-                            {% for student in students %}
-
-                            <tr>
-
-                                <td class="student-id">
-                                    {{ student[0] }}
+                                <td>
+                                    <span class="student-id">
+                                        {{ student.student_id }}
+                                    </span>
                                 </td>
 
                                 <td>
-                                    {{ student[1] }}
+                                    <span class="student-name">
+                                        {{ student.name }}
+                                    </span>
                                 </td>
 
                                 <td>
-                                    {{ student[2] or '-' }}
+                                    {{ student.department or '-' }}
                                 </td>
 
                                 <td>
-                                    {{ student[3] or '-' }}
+                                    {{ student.course or '-' }}
                                 </td>
 
                                 <td>
-                                    {{ student[4] or '-' }}
+                                    {{ student.year or '-' }}
                                 </td>
 
                                 <td>
-                                    {{ student[5] or '-' }}
+                                    <span class="email">
+                                        {{ student.email or '-' }}
+                                    </span>
                                 </td>
 
                                 <td>
-                                    {{ student[6] or '-' }}
+                                    {{ student.phone or '-' }}
                                 </td>
 
                                 <td>
-
-                                    <div class="action-buttons">
+                                    <div class="actions">
 
                                         <a
-                                            href="{{ url_for(
-                                                'students.student_profile',
-                                                student_id=student[0]
-                                            ) }}"
-                                            class="view-btn"
+                                            href="{{ url_for('students.student_profile', student_id=student.student_id) }}"
+                                            class="action-button view-button"
                                         >
                                             View
                                         </a>
 
-
-                                        {% if session.get('role') == 'admin' %}
-
                                         <form
                                             method="POST"
-                                            action="{{ url_for(
-                                                'students.delete_student',
-                                                student_id=student[0]
-                                            ) }}"
-                                            onsubmit="return confirmDelete('{{ student[1] }}', '{{ student[0] }}');"
+                                            action="{{ url_for('students.delete_student', student_id=student.student_id) }}"
+                                            onsubmit="return confirmDelete({{ student.name | tojson }});"
+                                            style="margin: 0;"
                                         >
-
                                             <button
                                                 type="submit"
-                                                class="delete-btn"
+                                                class="action-button delete-button"
                                             >
                                                 Delete
                                             </button>
-
                                         </form>
 
-                                        {% endif %}
-
                                     </div>
-
                                 </td>
 
                             </tr>
 
-                            {% endfor %}
+                        {% endfor %}
 
-                        </tbody>
+                    </tbody>
 
-                    </table>
-
-                    {% else %}
-
-                    <div class="empty-state">
-
-                        <h3>
-                            No Students Found
-                        </h3>
-
-                        <p>
-                            There are currently no students registered in the system.
-                        </p>
-
-                    </div>
-
-                    {% endif %}
-
-                </div>
+                </table>
 
             </div>
 
-        </main>
+            <div class="count" id="studentCount">
+                Total registered students: {{ students | length }}
+            </div>
+
+        {% else %}
+
+            <div class="empty-state">
+
+                <h3>No Students Found</h3>
+
+                <p>
+                    No student records are currently available.
+                </p>
+
+                <a
+                    href="{{ url_for('students.add_student') }}"
+                    class="add-button"
+                >
+                    Register First Student
+                </a>
+
+            </div>
+
+        {% endif %}
 
     </div>
 
+</div>
 
-    <script>
+<script>
 
-        function confirmDelete(
-            studentName,
-            studentId
-        ) {
+    // Student search
 
-            return confirm(
-                "Are you sure you want to delete " +
-                studentName +
-                " (" +
-                studentId +
-                ")?\n\n" +
-                "This will permanently remove:\n" +
-                "• Student ERP record\n" +
-                "• Face enrollment data\n" +
-                "• Attendance records\n" +
-                "• Student login account\n\n" +
-                "This action cannot be undone."
-            );
+    const searchInput = document.getElementById("studentSearch");
 
-        }
+    if (searchInput) {
 
-    </script>
+        searchInput.addEventListener("input", function () {
+
+            const searchValue = this.value.toLowerCase().trim();
+
+            const rows = document.querySelectorAll(".student-row");
+
+            let visibleCount = 0;
+
+            rows.forEach(function (row) {
+
+                const rowText = row.textContent.toLowerCase();
+
+                const matches = rowText.includes(searchValue);
+
+                row.style.display = matches ? "" : "none";
+
+                if (matches) {
+                    visibleCount++;
+                }
+
+            });
+
+            const countElement = document.getElementById("studentCount");
+
+            if (countElement) {
+
+                countElement.textContent =
+                    "Showing " + visibleCount + " of " + rows.length + " students";
+
+            }
+
+        });
+
+    }
+
+
+    // Delete confirmation
+
+    function confirmDelete(studentName) {
+
+        return confirm(
+            "Are you sure you want to delete " +
+            studentName +
+            "?\n\nThis action cannot be undone."
+        );
+
+    }
+
+</script>
 
 </body>
 </html>
