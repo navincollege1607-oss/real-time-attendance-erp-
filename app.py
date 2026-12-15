@@ -24,7 +24,7 @@ load_dotenv()
 # DATABASE INITIALIZATION
 # =========================================================
 
-from database.database import initialize_database
+from database.db import initialize_database
 
 # =========================================================
 # FLASK IMPORTS

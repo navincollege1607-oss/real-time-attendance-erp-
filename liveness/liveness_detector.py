@@ -30,6 +30,7 @@ class LivenessDetector:
     BLINK_THRESHOLD = 0.21
     BLINK_OPEN_THRESHOLD = 0.25
 
+
     REQUIRED_BLINKS = 1
 
     MOVEMENT_THRESHOLD = 0.035
