@@ -1,6 +1,7 @@
 
 import os
 import mysql.connector
+import certifi
 
 from dotenv import load_dotenv
 
@@ -24,7 +25,7 @@ load_dotenv(ENV_PATH)
 
 def get_db_connection():
     """
-    Establish a secure connection to TiDB Cloud.
+    Establish a secure SSL connection to TiDB Cloud.
     """
 
     config = {
@@ -39,7 +40,7 @@ def get_db_connection():
         "autocommit": False,
         "connection_timeout": 15,
 
-        # SSL security
+        # SSL security - verification remains enabled
         "ssl_verify_cert": True,
         "ssl_verify_identity": True
     }
@@ -63,7 +64,10 @@ def get_db_connection():
             + ", ".join(missing)
         )
 
-    # Optional CA certificate
+    # ------------------------------------------
+    # SSL CA CERTIFICATE
+    # ------------------------------------------
+
     ssl_ca = os.getenv("MYSQL_SSL_CA")
 
     if ssl_ca:
@@ -76,7 +80,11 @@ def get_db_connection():
                 f"CA certificate not found: {ssl_ca}"
             )
 
-        config["ssl_ca"] = ssl_ca
+    else:
+        # Use certifi's trusted CA bundle
+        ssl_ca = certifi.where()
+
+    config["ssl_ca"] = ssl_ca
 
     return mysql.connector.connect(**config)
 
