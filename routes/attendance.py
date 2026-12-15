@@ -1,6 +1,6 @@
+
 import os
 import sys
-import sqlite3
 import subprocess
 import tempfile
 import uuid
@@ -16,7 +16,7 @@ from flask import (
     session
 )
 
-from database.db import get_db_connection
+from database.mysql_auth import get_auth_connection
 
 from auth.decorators import (
     login_required,
@@ -40,15 +40,7 @@ attendance_bp = Blueprint(
 # =========================================================
 
 PROJECT_ROOT = os.path.dirname(
-    os.path.dirname(
-        os.path.abspath(__file__)
-    )
-)
-
-DATABASE_PATH = os.path.join(
-    PROJECT_ROOT,
-    "database",
-    "attendance.db"
+    os.path.dirname(os.path.abspath(__file__))
 )
 
 LIVE_ATTENDANCE_FILE = os.path.join(
@@ -68,9 +60,6 @@ recognition_lock = threading.Lock()
 
 
 def is_recognition_running():
-    """
-    Return True if the camera recognition process is active.
-    """
 
     global recognition_process
 
@@ -81,9 +70,6 @@ def is_recognition_running():
 
 
 def cleanup_recognition_process():
-    """
-    Clear process information after the camera process exits.
-    """
 
     global recognition_process
     global recognition_stop_file
@@ -98,12 +84,10 @@ def cleanup_recognition_process():
         if recognition_stop_file:
 
             try:
-
                 if os.path.exists(recognition_stop_file):
                     os.remove(recognition_stop_file)
 
             except OSError:
-
                 pass
 
         recognition_stop_file = None
@@ -117,79 +101,85 @@ def cleanup_recognition_process():
 @admin_required
 def attendance_home():
 
-    connection = sqlite3.connect(
-        DATABASE_PATH
-    )
+    connection = None
+    cursor = None
 
-    cursor = connection.cursor()
+    today = datetime.now().strftime("%Y-%m-%d")
 
-    today = datetime.now().strftime(
-        "%Y-%m-%d"
-    )
+    try:
 
-    # TOTAL STUDENTS
+        connection = get_auth_connection()
+        cursor = connection.cursor()
 
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM students
-    """)
+        # TOTAL STUDENTS
 
-    total_students = cursor.fetchone()[0]
+        cursor.execute("""
+            SELECT COUNT(*)
+            FROM students
+        """)
 
-    # PRESENT TODAY
+        total_students = cursor.fetchone()[0]
 
-    cursor.execute("""
-        SELECT COUNT(DISTINCT student_id)
-        FROM attendance
-        WHERE date = ?
-        AND status = 'Present'
-    """, (today,))
+        # PRESENT TODAY
 
-    present_today = cursor.fetchone()[0]
+        cursor.execute("""
+            SELECT COUNT(DISTINCT student_id)
+            FROM attendance
+            WHERE date = %s
+              AND status = 'Present'
+        """, (today,))
 
-    # ABSENT TODAY
+        present_today = cursor.fetchone()[0]
 
-    absent_today = max(
-        0,
-        total_students - present_today
-    )
+        # ABSENT TODAY
 
-    # TOTAL RECORDS TODAY
-
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM attendance
-        WHERE date = ?
-    """, (today,))
-
-    records_today = cursor.fetchone()[0]
-
-    # ATTENDANCE PERCENTAGE
-
-    if total_students > 0:
-
-        attendance_percentage = round(
-            (
-                present_today /
-                total_students
-            ) * 100,
-            1
+        absent_today = max(
+            0,
+            total_students - present_today
         )
 
-    else:
+        # TOTAL RECORDS TODAY
 
-        attendance_percentage = 0
+        cursor.execute("""
+            SELECT COUNT(*)
+            FROM attendance
+            WHERE date = %s
+        """, (today,))
 
-    connection.close()
+        records_today = cursor.fetchone()[0]
 
-    return render_template(
-        "dashboard.html",
-        total_students=total_students,
-        present_today=present_today,
-        absent_today=absent_today,
-        records_today=records_today,
-        attendance_percentage=attendance_percentage
-    )
+        # ATTENDANCE PERCENTAGE
+
+        attendance_percentage = (
+            round(
+                (present_today / total_students) * 100,
+                1
+            )
+            if total_students > 0
+            else 0
+        )
+
+        return render_template(
+            "dashboard.html",
+            total_students=total_students,
+            present_today=present_today,
+            absent_today=absent_today,
+            records_today=records_today,
+            attendance_percentage=attendance_percentage
+        )
+
+    except Exception as error:
+
+        print("Admin dashboard error:", error)
+        return "Unable to load dashboard.", 500
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
 
 
 # =========================================================
@@ -200,175 +190,172 @@ def attendance_home():
 @admin_required
 def dashboard_data():
 
-    connection = sqlite3.connect(
-        DATABASE_PATH
-    )
+    connection = None
+    cursor = None
 
-    cursor = connection.cursor()
+    today = datetime.now().strftime("%Y-%m-%d")
 
-    today = datetime.now().strftime(
-        "%Y-%m-%d"
-    )
+    try:
 
-    # TOTAL STUDENTS
+        connection = get_auth_connection()
+        cursor = connection.cursor()
 
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM students
-    """)
+        # TOTAL STUDENTS
 
-    total_students = cursor.fetchone()[0]
+        cursor.execute("""
+            SELECT COUNT(*)
+            FROM students
+        """)
 
-    # PRESENT TODAY
+        total_students = cursor.fetchone()[0]
 
-    cursor.execute("""
-        SELECT COUNT(DISTINCT student_id)
-        FROM attendance
-        WHERE date = ?
-        AND status = 'Present'
-    """, (today,))
+        # PRESENT TODAY
 
-    present_today = cursor.fetchone()[0]
+        cursor.execute("""
+            SELECT COUNT(DISTINCT student_id)
+            FROM attendance
+            WHERE date = %s
+              AND status = 'Present'
+        """, (today,))
 
-    # ABSENT TODAY
+        present_today = cursor.fetchone()[0]
 
-    absent_today = max(
-        0,
-        total_students - present_today
-    )
+        # ABSENT TODAY
 
-    # ATTENDANCE PERCENTAGE
-
-    if total_students > 0:
-
-        attendance_percentage = round(
-            (
-                present_today /
-                total_students
-            ) * 100,
-            1
+        absent_today = max(
+            0,
+            total_students - present_today
         )
 
-    else:
+        # ATTENDANCE PERCENTAGE
 
-        attendance_percentage = 0
-
-    # RECORDS TODAY
-
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM attendance
-        WHERE date = ?
-    """, (today,))
-
-    records_today = cursor.fetchone()[0]
-
-    # LAST 7 DAYS
-
-    cursor.execute("""
-        SELECT
-            date,
-            COUNT(DISTINCT student_id)
-
-        FROM attendance
-
-        WHERE date >= date(
-            'now',
-            '-6 days'
+        attendance_percentage = (
+            round(
+                (present_today / total_students) * 100,
+                1
+            )
+            if total_students > 0
+            else 0
         )
 
-        AND status = 'Present'
+        # RECORDS TODAY
 
-        GROUP BY date
+        cursor.execute("""
+            SELECT COUNT(*)
+            FROM attendance
+            WHERE date = %s
+        """, (today,))
 
-        ORDER BY date
-    """)
+        records_today = cursor.fetchone()[0]
 
-    weekly_rows = cursor.fetchall()
+        # LAST 7 DAYS
+        # MySQL / TiDB date syntax
 
-    weekly_labels = []
-    weekly_values = []
+        cursor.execute("""
+            SELECT
+                date,
+                COUNT(DISTINCT student_id) AS total
+            FROM attendance
+            WHERE date >= DATE_FORMAT(
+                DATE_SUB(CURDATE(), INTERVAL 6 DAY),
+                '%Y-%m-%d'
+            )
+            AND status = 'Present'
+            GROUP BY date
+            ORDER BY date
+        """)
 
-    for row in weekly_rows:
+        weekly_rows = cursor.fetchall()
 
-        weekly_labels.append(row[0])
-        weekly_values.append(row[1])
+        weekly_labels = []
+        weekly_values = []
 
-    # DEPARTMENT ATTENDANCE
+        for row in weekly_rows:
 
-    cursor.execute("""
-        SELECT
-            students.department,
-            COUNT(
-                DISTINCT attendance.student_id
+            weekly_labels.append(row[0])
+            weekly_values.append(row[1])
+
+        # DEPARTMENT ATTENDANCE
+
+        cursor.execute("""
+            SELECT
+                students.department,
+                COUNT(DISTINCT attendance.student_id) AS total
+            FROM attendance
+
+            INNER JOIN students
+                ON attendance.student_id = students.student_id
+
+            WHERE attendance.date = %s
+              AND attendance.status = 'Present'
+
+            GROUP BY students.department
+
+            ORDER BY total DESC
+        """, (today,))
+
+        department_rows = cursor.fetchall()
+
+        department_labels = []
+        department_values = []
+
+        for row in department_rows:
+
+            department_labels.append(
+                row[0] if row[0] else "Unknown"
             )
 
-        FROM attendance
+            department_values.append(row[1])
 
-        INNER JOIN students
-        ON attendance.student_id =
-           students.student_id
+        return jsonify({
 
-        WHERE attendance.date = ?
-        AND attendance.status = 'Present'
+            "date": today,
 
-        GROUP BY students.department
+            "total_students": total_students,
 
-        ORDER BY COUNT(
-            DISTINCT attendance.student_id
-        ) DESC
-    """, (today,))
+            "present_today": present_today,
 
-    department_rows = cursor.fetchall()
+            "absent_today": absent_today,
 
-    department_labels = []
-    department_values = []
+            "records_today": records_today,
 
-    for row in department_rows:
+            "attendance_percentage": attendance_percentage,
 
-        department_labels.append(
-            row[0] if row[0] else "Unknown"
-        )
+            "weekly": {
+                "labels": weekly_labels,
+                "values": weekly_values
+            },
 
-        department_values.append(row[1])
+            "departments": {
+                "labels": department_labels,
+                "values": department_values
+            }
 
-    connection.close()
+        })
 
-    return jsonify({
+    except Exception as error:
 
-        "date": today,
+        print("Dashboard data error:", error)
 
-        "total_students": total_students,
+        return jsonify({
+            "success": False,
+            "message": "Unable to load dashboard data."
+        }), 500
 
-        "present_today": present_today,
+    finally:
 
-        "absent_today": absent_today,
+        if cursor:
+            cursor.close()
 
-        "records_today": records_today,
-
-        "attendance_percentage": attendance_percentage,
-
-        "weekly": {
-            "labels": weekly_labels,
-            "values": weekly_values
-        },
-
-        "departments": {
-            "labels": department_labels,
-            "values": department_values
-        }
-
-    })
+        if connection:
+            connection.close()
 
 
 # =========================================================
 # ATTENDANCE RECORDS
 #
-# ADMIN:
-#     Can see all students.
-#
-# STUDENT:
-#     Can see only their own records.
+# ADMIN: ALL STUDENTS
+# STUDENT: OWN RECORDS ONLY
 # =========================================================
 
 @attendance_bp.route("/records")
@@ -383,10 +370,7 @@ def attendance_records():
     ).strip()
 
     if not selected_date:
-
-        selected_date = datetime.now().strftime(
-            "%Y-%m-%d"
-        )
+        selected_date = datetime.now().strftime("%Y-%m-%d")
 
     # VALIDATE DATE
 
@@ -399,126 +383,132 @@ def attendance_records():
 
     except ValueError:
 
-        selected_date = datetime.now().strftime(
-            "%Y-%m-%d"
-        )
+        selected_date = datetime.now().strftime("%Y-%m-%d")
 
-    connection = sqlite3.connect(
-        DATABASE_PATH
-    )
+    connection = None
+    cursor = None
 
-    connection.row_factory = sqlite3.Row
+    try:
 
-    cursor = connection.cursor()
+        connection = get_auth_connection()
+        cursor = connection.cursor(dictionary=True)
 
-    # STUDENT RECORDS
+        # STUDENT RECORDS
 
-    if role == "student":
+        if role == "student":
 
-        student_id = session.get("student_id")
+            student_id = session.get("student_id")
 
-        if not student_id:
+            if not student_id:
 
-            connection.close()
+                return render_template(
+                    "attendance.html",
+                    records=[],
+                    selected_date=selected_date,
+                    is_student=True,
+                    student_id=None,
+                    error=(
+                        "Your student account is not linked "
+                        "to a student record."
+                    )
+                )
+
+            cursor.execute("""
+                SELECT
+                    attendance.id,
+                    attendance.student_id,
+                    students.name,
+                    students.department,
+                    attendance.date,
+                    attendance.time,
+                    attendance.status,
+                    attendance.session
+
+                FROM attendance
+
+                LEFT JOIN students
+                    ON attendance.student_id = students.student_id
+
+                WHERE attendance.student_id = %s
+                  AND attendance.date = %s
+
+                ORDER BY attendance.time DESC
+
+            """, (
+                student_id,
+                selected_date
+            ))
+
+            records = cursor.fetchall()
 
             return render_template(
                 "attendance.html",
-                records=[],
+                records=records,
                 selected_date=selected_date,
                 is_student=True,
-                student_id=None,
-                error=(
-                    "Your student account is not linked "
-                    "to a student record."
-                )
+                student_id=student_id,
+                error=None
             )
 
-        cursor.execute("""
-            SELECT
-                attendance.id,
-                attendance.student_id,
-                students.name,
-                students.department,
-                attendance.date,
-                attendance.time,
-                attendance.status,
-                attendance.session
+        # ADMIN RECORDS
 
-            FROM attendance
+        if role == "admin":
 
-            LEFT JOIN students
-            ON attendance.student_id =
-               students.student_id
+            cursor.execute("""
+                SELECT
+                    attendance.id,
+                    attendance.student_id,
+                    students.name,
+                    students.department,
+                    attendance.date,
+                    attendance.time,
+                    attendance.status,
+                    attendance.session
 
-            WHERE attendance.student_id = ?
-            AND attendance.date = ?
+                FROM attendance
 
-            ORDER BY attendance.time DESC
+                LEFT JOIN students
+                    ON attendance.student_id = students.student_id
 
-        """, (
-            student_id,
-            selected_date
-        ))
+                WHERE attendance.date = %s
 
-        records = cursor.fetchall()
+                ORDER BY attendance.time DESC
 
-        connection.close()
+            """, (selected_date,))
 
-        return render_template(
-            "attendance.html",
-            records=records,
-            selected_date=selected_date,
-            is_student=True,
-            student_id=student_id,
-            error=None
-        )
+            records = cursor.fetchall()
 
-    # ADMIN RECORDS
+            return render_template(
+                "attendance.html",
+                records=records,
+                selected_date=selected_date,
+                is_student=False,
+                student_id=None,
+                error=None
+            )
 
-    if role == "admin":
+        return "Invalid account role.", 403
 
-        cursor.execute("""
-            SELECT
-                attendance.id,
-                attendance.student_id,
-                students.name,
-                students.department,
-                attendance.date,
-                attendance.time,
-                attendance.status,
-                attendance.session
+    except Exception as error:
 
-            FROM attendance
-
-            LEFT JOIN students
-            ON attendance.student_id =
-               students.student_id
-
-            WHERE attendance.date = ?
-
-            ORDER BY attendance.time DESC
-
-        """, (selected_date,))
-
-        records = cursor.fetchall()
-
-        connection.close()
+        print("Attendance records error:", error)
 
         return render_template(
             "attendance.html",
-            records=records,
+            records=[],
             selected_date=selected_date,
-            is_student=False,
-            student_id=None,
-            error=None
-        )
+            is_student=(role == "student"),
+            student_id=session.get("student_id"),
+            error="Unable to load attendance records."
+        ), 500
 
-    connection.close()
+    finally:
 
-    return (
-        "Invalid account role.",
-        403
-    )
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
 
 
 # =========================================================
@@ -530,9 +520,7 @@ def attendance_records():
 @admin_required
 def recognition_page():
 
-    return render_template(
-        "recognition.html"
-    )
+    return render_template("recognition.html")
 
 
 # =========================================================
@@ -561,8 +549,6 @@ def start_recognition():
 
         cleanup_recognition_process()
 
-        # PREVENT DUPLICATE CAMERA PROCESSES
-
         if is_recognition_running():
 
             return jsonify({
@@ -572,22 +558,16 @@ def start_recognition():
 
         try:
 
-            # CREATE UNIQUE STOP SIGNAL
-
             recognition_stop_file = os.path.join(
                 tempfile.gettempdir(),
                 "attendance_stop_" + uuid.uuid4().hex + ".signal"
             )
-
-            # PASS SIGNAL PATH TO CAMERA PROCESS
 
             process_environment = os.environ.copy()
 
             process_environment[
                 "ATTENDANCE_STOP_FILE"
             ] = recognition_stop_file
-
-            # LAUNCH CAMERA PROCESS
 
             recognition_process = subprocess.Popen(
                 [
@@ -605,10 +585,7 @@ def start_recognition():
 
         except Exception as error:
 
-            print(
-                "Recognition start error:",
-                error
-            )
+            print("Recognition start error:", error)
 
             recognition_process = None
             recognition_stop_file = None
@@ -657,8 +634,6 @@ def stop_recognition():
                     "message": "Stop signal is unavailable."
                 }), 500
 
-            # SEND GRACEFUL STOP SIGNAL
-
             with open(
                 recognition_stop_file,
                 "w",
@@ -677,10 +652,7 @@ def stop_recognition():
 
         except Exception as error:
 
-            print(
-                "Recognition stop error:",
-                error
-            )
+            print("Recognition stop error:", error)
 
             return jsonify({
                 "success": False,
@@ -696,20 +668,15 @@ def stop_recognition():
 # ADMIN ONLY
 # =========================================================
 
-@attendance_bp.route(
-    "/recognition-status"
-)
+@attendance_bp.route("/recognition-status")
 @admin_required
 def recognition_status():
-
-    global recognition_process
 
     with recognition_lock:
 
         running = is_recognition_running()
 
         if not running:
-
             cleanup_recognition_process()
 
     return jsonify({

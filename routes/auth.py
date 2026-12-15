@@ -15,10 +15,9 @@ from werkzeug.security import (
 )
 
 from datetime import datetime
-import sqlite3
-import os
 
 from database.mysql_auth import (
+    get_auth_connection,
     get_user_by_username,
     create_student_account,
     username_exists
@@ -29,21 +28,6 @@ auth_bp = Blueprint(
     "auth",
     __name__,
     url_prefix="/auth"
-)
-
-
-# =========================================================
-# DATABASE PATH
-# =========================================================
-
-PROJECT_ROOT = os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__))
-)
-
-DATABASE_PATH = os.path.join(
-    PROJECT_ROOT,
-    "database",
-    "attendance.db"
 )
 
 
@@ -92,7 +76,6 @@ def login():
                 user["password_hash"],
                 password
             )
-
         except Exception as error:
             print("Password verification error:", error)
             password_valid = False
@@ -101,7 +84,6 @@ def login():
             flash("Invalid username or password.", "error")
             return render_template("login.html")
 
-        # CREATE USER SESSION
         session.clear()
 
         session["user_id"] = user["id"]
@@ -112,7 +94,6 @@ def login():
             user["profile_completed"]
         )
 
-        # ADMIN
         if user["role"] == "admin":
 
             print(f"Admin login: {user['username']}")
@@ -121,7 +102,6 @@ def login():
                 url_for("attendance.attendance_home")
             )
 
-        # STUDENT
         if user["role"] == "student":
 
             print(
@@ -139,9 +119,7 @@ def login():
             )
 
         session.clear()
-
         flash("Invalid account role.", "error")
-        return render_template("login.html")
 
     return render_template("login.html")
 
@@ -157,10 +135,7 @@ def register():
 
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        confirm_password = request.form.get(
-            "confirm_password",
-            ""
-        )
+        confirm_password = request.form.get("confirm_password", "")
 
         if not username:
             flash("Username is required.", "error")
@@ -190,10 +165,7 @@ def register():
         password_hash = generate_password_hash(password)
 
         try:
-            create_student_account(
-                username,
-                password_hash
-            )
+            create_student_account(username, password_hash)
 
         except Exception as error:
             print("Student account creation error:", error)
@@ -217,15 +189,12 @@ def register():
 @auth_bp.route("/student-dashboard")
 def student_dashboard():
 
-    # LOGIN CHECK
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
 
-    # STUDENT ONLY
     if session.get("role") != "student":
         return redirect(url_for("attendance.attendance_home"))
 
-    # PROFILE COMPLETION CHECK
     if not session.get("profile_completed", False):
         return redirect(url_for("students.student_setup"))
 
@@ -234,16 +203,14 @@ def student_dashboard():
     if not student_id:
         return redirect(url_for("students.student_setup"))
 
-    connection = sqlite3.connect(DATABASE_PATH)
-    connection.row_factory = sqlite3.Row
+    connection = None
+    cursor = None
 
     try:
-        cursor = connection.cursor()
+        connection = get_auth_connection()
+        cursor = connection.cursor(dictionary=True)
 
-        # -------------------------------------------------
         # STUDENT INFORMATION
-        # -------------------------------------------------
-
         cursor.execute("""
             SELECT
                 student_id,
@@ -254,7 +221,7 @@ def student_dashboard():
                 email,
                 phone
             FROM students
-            WHERE student_id = ?
+            WHERE student_id = %s
             LIMIT 1
         """, (student_id,))
 
@@ -263,75 +230,54 @@ def student_dashboard():
         if student is None:
             return redirect(url_for("students.student_setup"))
 
-        # -------------------------------------------------
         # TOTAL PRESENT RECORDS
-        # -------------------------------------------------
-
         cursor.execute("""
-            SELECT COUNT(*)
+            SELECT COUNT(*) AS total
             FROM attendance
-            WHERE student_id = ?
+            WHERE student_id = %s
               AND status = 'Present'
         """, (student_id,))
 
-        present_count = cursor.fetchone()[0]
+        present_count = cursor.fetchone()["total"]
 
-        # -------------------------------------------------
-        # DISTINCT DAYS STUDENT WAS PRESENT
-        # -------------------------------------------------
-
+        # DISTINCT PRESENT DAYS
         cursor.execute("""
-            SELECT COUNT(DISTINCT date)
+            SELECT COUNT(DISTINCT date) AS total
             FROM attendance
-            WHERE student_id = ?
+            WHERE student_id = %s
               AND status = 'Present'
         """, (student_id,))
 
-        present_days = cursor.fetchone()[0]
+        present_days = cursor.fetchone()["total"]
 
-        # -------------------------------------------------
-        # DISTINCT DATES WITH ATTENDANCE ACTIVITY
-        # Across the attendance table, not just this student.
-        # This is a proxy for recorded class days, not a
-        # formal timetable or verified absence register.
-        # -------------------------------------------------
-
+        # RECORDED CLASS DAYS
         cursor.execute("""
-            SELECT COUNT(DISTINCT date)
+            SELECT COUNT(DISTINCT date) AS total
             FROM attendance
         """)
 
-        recorded_class_days = cursor.fetchone()[0]
+        recorded_class_days = cursor.fetchone()["total"]
 
         attendance_percentage = (
-            round(
-                (present_days / recorded_class_days) * 100,
-                1
-            )
+            round((present_days / recorded_class_days) * 100, 1)
             if recorded_class_days > 0
             else 0
         )
 
-        # -------------------------------------------------
         # TODAY'S ATTENDANCE
-        # -------------------------------------------------
-
         today = datetime.now().strftime("%Y-%m-%d")
 
         cursor.execute("""
-            SELECT COUNT(*)
+            SELECT COUNT(*) AS total
             FROM attendance
-            WHERE student_id = ?
-              AND date = ?
+            WHERE student_id = %s
+              AND date = %s
               AND status = 'Present'
         """, (student_id, today))
 
-        present_today = cursor.fetchone()[0]
+        present_today = cursor.fetchone()["total"]
 
-        # -------------------------------------------------
         # RECENT ATTENDANCE
-        # -------------------------------------------------
-
         cursor.execute("""
             SELECT
                 date,
@@ -339,23 +285,20 @@ def student_dashboard():
                 status,
                 session
             FROM attendance
-            WHERE student_id = ?
+            WHERE student_id = %s
             ORDER BY date DESC, time DESC
             LIMIT 10
         """, (student_id,))
 
         recent_attendance = cursor.fetchall()
 
-        # -------------------------------------------------
         # SESSION-WISE ATTENDANCE
-        # -------------------------------------------------
-
         cursor.execute("""
             SELECT
                 session,
                 COUNT(*) AS attended
             FROM attendance
-            WHERE student_id = ?
+            WHERE student_id = %s
               AND status = 'Present'
             GROUP BY session
             ORDER BY session
@@ -366,20 +309,12 @@ def student_dashboard():
         session_attendance = []
 
         for row in session_rows:
-
             session_attendance.append({
-                "session": (
-                    row["session"]
-                    if row["session"]
-                    else "General Session"
-                ),
+                "session": row["session"] or "General Session",
                 "attended": row["attended"]
             })
 
-        # -------------------------------------------------
         # MONTH OPTIONS: CURRENT MONTH + PREVIOUS FIVE
-        # -------------------------------------------------
-
         now = datetime.now()
         month_options = []
 
@@ -418,10 +353,7 @@ def student_dashboard():
                 "end": month_end.strftime("%Y-%m-%d")
             })
 
-        # -------------------------------------------------
         # VALIDATE SELECTED MONTH
-        # -------------------------------------------------
-
         current_month = now.strftime("%Y-%m")
 
         selected_month = request.args.get(
@@ -437,53 +369,41 @@ def student_dashboard():
         if selected_month not in available_months:
             selected_month = current_month
 
-        selected_month_data = available_months[
-            selected_month
-        ]
+        selected_month_data = available_months[selected_month]
 
         month_start_date = selected_month_data["start"]
         month_end_date = selected_month_data["end"]
 
-        # -------------------------------------------------
         # RECORDED CLASS DAYS IN SELECTED MONTH
-        # -------------------------------------------------
-
         cursor.execute("""
-            SELECT COUNT(DISTINCT date)
+            SELECT COUNT(DISTINCT date) AS total
             FROM attendance
-            WHERE date >= ?
-              AND date < ?
+            WHERE date >= %s
+              AND date < %s
         """, (
             month_start_date,
             month_end_date
         ))
 
-        monthly_class_days = cursor.fetchone()[0]
+        monthly_class_days = cursor.fetchone()["total"]
 
-        # -------------------------------------------------
         # STUDENT PRESENT DAYS IN SELECTED MONTH
-        # -------------------------------------------------
-
         cursor.execute("""
-            SELECT COUNT(DISTINCT date)
+            SELECT COUNT(DISTINCT date) AS total
             FROM attendance
-            WHERE student_id = ?
+            WHERE student_id = %s
               AND status = 'Present'
-              AND date >= ?
-              AND date < ?
+              AND date >= %s
+              AND date < %s
         """, (
             student_id,
             month_start_date,
             month_end_date
         ))
 
-        monthly_present = cursor.fetchone()[0]
+        monthly_present = cursor.fetchone()["total"]
 
-        # -------------------------------------------------
         # DATES NOT MARKED PRESENT
-        # These are not confirmed absences.
-        # -------------------------------------------------
-
         monthly_not_marked = max(
             monthly_class_days - monthly_present,
             0
@@ -509,30 +429,34 @@ def student_dashboard():
 
         return render_template(
             "student_dashboard.html",
-
             student=student,
-
             present_count=present_count,
             present_days=present_days,
             recorded_class_days=recorded_class_days,
             attendance_percentage=attendance_percentage,
             present_today=present_today,
-
             recent_attendance=recent_attendance,
             session_attendance=session_attendance,
-
             month_options=month_options,
             selected_month=selected_month,
             selected_month_label=selected_month_label,
-
             monthly_class_days=monthly_class_days,
             monthly_present=monthly_present,
             monthly_not_marked=monthly_not_marked,
             monthly_percentage=monthly_percentage
         )
 
+    except Exception as error:
+        print("Student dashboard database error:", error)
+        flash("Unable to load student dashboard.", "error")
+        return redirect(url_for("auth.login"))
+
     finally:
-        connection.close()
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
 
 
 # =========================================================
@@ -554,9 +478,7 @@ def student_dashboard_data():
             "message": "Student access required."
         }, 403
 
-    return redirect(
-        url_for("auth.student_dashboard")
-    )
+    return redirect(url_for("auth.student_dashboard"))
 
 
 # =========================================================

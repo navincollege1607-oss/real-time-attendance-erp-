@@ -1,7 +1,6 @@
 
 import os
 import time
-import math
 import copy
 import threading
 from datetime import datetime
@@ -12,7 +11,7 @@ import numpy as np
 from recognition.face_detector import FaceDetector
 from recognition.face_recognizer import FaceRecognizer
 from liveness.liveness_detector import LivenessDetector
-from database.db import get_db_connection
+from database.mysql_auth import get_auth_connection
 
 
 # ============================================================
@@ -66,51 +65,54 @@ SESSION_NAME = (
 
 
 # ============================================================
-# DATABASE
+# DATABASE - TiDB
 # ============================================================
 
 def get_students():
 
-    connection = get_db_connection()
+    connection = get_auth_connection()
+    cursor = connection.cursor(dictionary=True)
 
     try:
-        rows = connection.execute(
-            """
+        cursor.execute("""
             SELECT student_id, name, department
             FROM students
             ORDER BY id
-            """
-        ).fetchall()
+        """)
+
+        rows = cursor.fetchall()
+
+        return [
+            {
+                "student_id": row["student_id"],
+                "name": row["name"],
+                "department": row["department"]
+            }
+            for row in rows
+        ]
 
     finally:
+        cursor.close()
         connection.close()
-
-    return [
-        {
-            "student_id": row["student_id"],
-            "name": row["name"],
-            "department": row["department"]
-        }
-        for row in rows
-    ]
 
 
 def get_student_samples(student_id):
 
-    connection = get_db_connection()
+    connection = get_auth_connection()
+    cursor = connection.cursor(dictionary=True)
 
     try:
-        rows = connection.execute(
-            """
+        cursor.execute("""
             SELECT embedding, sample_type
             FROM face_samples
-            WHERE student_id = ?
+            WHERE student_id = %s
             ORDER BY id
-            """,
-            (student_id,)
-        ).fetchall()
+        """, (student_id,))
+
+        rows = cursor.fetchall()
 
     finally:
+        cursor.close()
         connection.close()
 
     samples = []
@@ -119,7 +121,7 @@ def get_student_samples(student_id):
 
         try:
             embedding = np.frombuffer(
-                row["embedding"],
+                bytes(row["embedding"]),
                 dtype=np.float32
             )
 
@@ -145,46 +147,49 @@ def get_student_samples(student_id):
 
 def mark_attendance(student_id, score):
 
-    connection = get_db_connection()
+    connection = get_auth_connection()
+    cursor = connection.cursor()
 
     try:
         today = datetime.now().strftime("%Y-%m-%d")
         current_time = datetime.now().strftime("%H:%M:%S")
 
-        existing = connection.execute(
-            """
+        cursor.execute("""
             SELECT id
             FROM attendance
-            WHERE student_id = ?
-            AND date = ?
-            AND session = ?
-            """,
-            (student_id, today, SESSION_NAME)
-        ).fetchone()
+            WHERE student_id = %s
+            AND date = %s
+            AND session = %s
+            LIMIT 1
+        """, (student_id, today, SESSION_NAME))
+
+        existing = cursor.fetchone()
 
         if existing:
             return False
 
-        connection.execute(
-            """
+        cursor.execute("""
             INSERT INTO attendance
             (student_id, date, time, status, session)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (
-                student_id,
-                today,
-                current_time,
-                "Present",
-                SESSION_NAME
-            )
-        )
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            student_id,
+            today,
+            current_time,
+            "Present",
+            SESSION_NAME
+        ))
 
         connection.commit()
 
         return True
 
+    except Exception:
+        connection.rollback()
+        raise
+
     finally:
+        cursor.close()
         connection.close()
 
 
@@ -586,8 +591,6 @@ def create_track(track_id, face, now, shared_liveness):
     box = get_face_box(face)
     center = get_face_center(face)
 
-    # Share the already-loaded MediaPipe model.
-    # Each track gets independent blink/movement state.
     liveness_instance = copy.copy(shared_liveness)
     liveness_instance.reset()
 
@@ -688,7 +691,6 @@ def update_tracks(
         item["matched"] = True
         matched_tracks.add(track_id)
 
-    # Create new tracks.
     for item in current:
 
         if item["matched"]:
@@ -705,9 +707,6 @@ def update_tracks(
 
         next_track_id += 1
 
-    # Remove expired tracks.
-    # Do not close individual liveness instances because
-    # they share the same underlying MediaPipe model.
     expired = []
 
     for track_id, track in tracks.items():
@@ -833,8 +832,6 @@ def main():
     tracks = {}
     total_marked = 0
 
-    loader = None
-
     initialization = {
         "detector": None,
         "recognizer": None,
@@ -846,17 +843,13 @@ def main():
 
     try:
 
-        # ----------------------------------------------------
-        # CHECK STOP REQUEST
-        # ----------------------------------------------------
-
         if stop_requested():
 
             print("Stop request received before startup.")
             return
 
         # ----------------------------------------------------
-        # OPEN CAMERA FIRST
+        # OPEN CAMERA
         # ----------------------------------------------------
 
         print("Opening camera...")
@@ -896,7 +889,7 @@ def main():
         print("Camera opened successfully.")
 
         # ----------------------------------------------------
-        # START BACKGROUND MODEL LOADING
+        # BACKGROUND AI INITIALIZATION
         # ----------------------------------------------------
 
         print("Starting background AI initialization...")
@@ -910,7 +903,7 @@ def main():
         loader.start()
 
         # ----------------------------------------------------
-        # SHOW CAMERA WHILE MODELS LOAD
+        # CAMERA WHILE MODELS LOAD
         # ----------------------------------------------------
 
         while not initialization["done"].is_set():
@@ -963,7 +956,7 @@ def main():
                 time.sleep(0.02)
 
         # ----------------------------------------------------
-        # CHECK BACKGROUND INITIALIZATION
+        # CHECK INITIALIZATION
         # ----------------------------------------------------
 
         if initialization["error"] is not None:
@@ -991,7 +984,7 @@ def main():
         print()
 
         # ----------------------------------------------------
-        # START ATTENDANCE TIMER
+        # ATTENDANCE TIMER
         # ----------------------------------------------------
 
         lecture_start = time.time()
@@ -1025,15 +1018,11 @@ def main():
                 elapsed <= ATTENDANCE_WINDOW_SECONDS
             )
 
-            # ------------------------------------------------
             # DETECT FACES
-            # ------------------------------------------------
 
             faces = detector.detect_faces(frame)
 
-            # ------------------------------------------------
             # UPDATE TRACKS
-            # ------------------------------------------------
 
             tracks, next_track_id = update_tracks(
                 tracks,
@@ -1049,9 +1038,7 @@ def main():
                 len(faces)
             )
 
-            # ------------------------------------------------
             # ATTENDANCE WINDOW CLOSED
-            # ------------------------------------------------
 
             if not window_open:
 
@@ -1075,9 +1062,7 @@ def main():
 
                 continue
 
-            # ------------------------------------------------
             # NO FACES
-            # ------------------------------------------------
 
             if len(faces) == 0:
 
@@ -1086,9 +1071,7 @@ def main():
                     "NO FACE DETECTED"
                 )
 
-            # ------------------------------------------------
-            # PROCESS EACH TRACK
-            # ------------------------------------------------
+            # PROCESS TRACKS
 
             for track_id, track in list(tracks.items()):
 
@@ -1103,9 +1086,7 @@ def main():
                 if face is None:
                     continue
 
-                # ============================================
                 # LIVENESS CHECK
-                # ============================================
 
                 face_crop = crop_face(frame, face)
 
@@ -1144,9 +1125,7 @@ def main():
                     )
                 )
 
-                # ============================================
                 # LIVENESS NOT VERIFIED
-                # ============================================
 
                 if not live:
 
@@ -1165,9 +1144,7 @@ def main():
                     draw_face(frame, track)
                     continue
 
-                # ============================================
                 # FACE RECOGNITION
-                # ============================================
 
                 recognition = recognize_face(
                     frame,
@@ -1193,9 +1170,7 @@ def main():
                 track["student"] = student
                 track["score"] = score
 
-                # ============================================
                 # CONFIRMATION
-                # ============================================
 
                 if track["candidate_id"] == student_id:
 
@@ -1206,9 +1181,7 @@ def main():
                     track["candidate_id"] = student_id
                     track["candidate_count"] = 1
 
-                # ============================================
                 # CONFIRMED
-                # ============================================
 
                 if (
                     track["candidate_count"]
@@ -1254,9 +1227,7 @@ def main():
 
                     draw_face(frame, track)
 
-                # ============================================
                 # STILL VERIFYING
-                # ============================================
 
                 else:
 
@@ -1270,18 +1241,14 @@ def main():
 
                     draw_face(frame, track)
 
-            # ------------------------------------------------
-            # CHECK STOP SIGNAL
-            # ------------------------------------------------
+            # STOP SIGNAL
 
             if stop_requested():
 
                 print("Stop request received from Flask.")
                 break
 
-            # ------------------------------------------------
             # GLOBAL STATUS
-            # ------------------------------------------------
 
             confirmed_count = sum(
                 1
@@ -1322,9 +1289,7 @@ def main():
                 1
             )
 
-            # ------------------------------------------------
             # DISPLAY
-            # ------------------------------------------------
 
             cv2.imshow(WINDOW_NAME, frame)
 
@@ -1343,22 +1308,16 @@ def main():
 
     finally:
 
-        # ----------------------------------------------------
         # RELEASE CAMERA
-        # ----------------------------------------------------
 
         if camera is not None:
             camera.release()
 
-        # ----------------------------------------------------
         # CLOSE WINDOWS
-        # ----------------------------------------------------
 
         cv2.destroyAllWindows()
 
-        # ----------------------------------------------------
-        # CLOSE SHARED LIVENESS MODEL ONCE
-        # ----------------------------------------------------
+        # CLOSE SHARED LIVENESS MODEL
 
         if shared_liveness is not None:
 
@@ -1368,9 +1327,7 @@ def main():
             except Exception as error:
                 print("Liveness cleanup error:", error)
 
-        # ----------------------------------------------------
         # CLOSE FACE DETECTOR
-        # ----------------------------------------------------
 
         if detector is not None:
 
@@ -1380,9 +1337,7 @@ def main():
             except Exception as error:
                 print("Detector cleanup error:", error)
 
-        # ----------------------------------------------------
         # FINAL STATUS
-        # ----------------------------------------------------
 
         print()
         print("=" * 60)

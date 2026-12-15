@@ -1,3 +1,4 @@
+
 import base64
 import uuid
 
@@ -16,14 +17,11 @@ from flask import (
 
 from werkzeug.security import generate_password_hash
 
-from database.db import get_db_connection
-
 from database.mysql_auth import (
+    get_auth_connection,
     complete_student_account,
     create_student_account,
-    username_exists,
-    delete_user_by_id,
-    delete_student_account
+    username_exists
 )
 
 from database.face_samples import (
@@ -53,53 +51,81 @@ students_bp = Blueprint(
 # =========================================================
 
 def enrollment_access_allowed():
-    """
-    Enrollment can be used by:
-
-    1. Admin
-    2. Student whose profile is not completed yet
-
-    A completed student cannot create another student record.
-    """
 
     if "user_id" not in session:
         return False
 
     role = session.get("role")
 
-    # Admin can always use enrollment
     if role == "admin":
         return True
 
-    # Student can use enrollment only during first-time setup
     if role == "student":
-
-        if not session.get(
-            "profile_completed",
-            False
-        ):
-            return True
+        return not session.get("profile_completed", False)
 
     return False
 
 
 # =========================================================
+# DATABASE CLEANUP HELPER
+# =========================================================
+
+def cleanup_student_data(student_id):
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_auth_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            "DELETE FROM attendance WHERE student_id = %s",
+            (student_id,)
+        )
+
+        cursor.execute(
+            "DELETE FROM face_samples WHERE student_id = %s",
+            (student_id,)
+        )
+
+        cursor.execute(
+            "DELETE FROM students WHERE student_id = %s",
+            (student_id,)
+        )
+
+        connection.commit()
+
+    except Exception:
+        if connection:
+            connection.rollback()
+        raise
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+# =========================================================
 # STUDENT LIST
-# ADMIN ONLY THROUGH NAVIGATION
+# ADMIN ONLY
 # =========================================================
 
 @students_bp.route("/")
 @admin_required
 def student_list():
 
-    connection = get_db_connection()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+        cursor = connection.cursor(dictionary=True)
 
-        cursor = connection.cursor()
-
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT
                 student_id,
                 name,
@@ -111,45 +137,38 @@ def student_list():
                 created_at
             FROM students
             ORDER BY created_at DESC
-            """
-        )
+        """)
 
         students = cursor.fetchall()
 
+        return render_template(
+            "student_list.html",
+            students=students
+        )
+
+    except Exception as error:
+        print("Student list database error:", error)
+        return "Unable to load students.", 500
+
     finally:
+        if cursor:
+            cursor.close()
 
-        connection.close()
-
-    return render_template(
-        "student_list.html",
-        students=students
-    )
+        if connection:
+            connection.close()
 
 
 # =========================================================
 # STUDENT FIRST-TIME SETUP
-#
-# THIS OPENS THE ORIGINAL ADD STUDENT PAGE
-# WITH THE CAMERA / FACE SCANNER.
 # =========================================================
 
-@students_bp.route(
-    "/setup",
-    methods=["GET"]
-)
+@students_bp.route("/setup", methods=["GET"])
 @student_required
 def student_setup():
 
-    # Already completed
-    if session.get(
-        "profile_completed",
-        False
-    ):
-
+    if session.get("profile_completed", False):
         return redirect(
-            url_for(
-                "auth.student_dashboard"
-            )
+            url_for("auth.student_dashboard")
         )
 
     return render_template(
@@ -160,8 +179,6 @@ def student_setup():
 
 # =========================================================
 # ADMIN ADD STUDENT
-#
-# SAME ORIGINAL ADD STUDENT INTERFACE.
 # =========================================================
 
 @students_bp.route("/add")
@@ -176,8 +193,6 @@ def add_student():
 
 # =========================================================
 # START FACE ENROLLMENT
-#
-# ADMIN + INCOMPLETE STUDENT
 # =========================================================
 
 @students_bp.route(
@@ -188,21 +203,15 @@ def add_student():
 def start_enrollment():
 
     if not enrollment_access_allowed():
-
         return jsonify({
             "success": False,
             "error": "You are not allowed to start enrollment."
         }), 403
 
     try:
+        session_id = str(uuid.uuid4())
 
-        session_id = str(
-            uuid.uuid4()
-        )
-
-        enrollment_manager.start(
-            session_id
-        )
+        enrollment_manager.start(session_id)
 
         return jsonify({
             "success": True,
@@ -210,11 +219,7 @@ def start_enrollment():
         })
 
     except Exception as error:
-
-        print(
-            "Enrollment start error:",
-            error
-        )
+        print("Enrollment start error:", error)
 
         return jsonify({
             "success": False,
@@ -224,8 +229,6 @@ def start_enrollment():
 
 # =========================================================
 # PROCESS FACE ENROLLMENT FRAME
-#
-# ADMIN + INCOMPLETE STUDENT
 # =========================================================
 
 @students_bp.route(
@@ -236,121 +239,70 @@ def start_enrollment():
 def process_enrollment():
 
     if not enrollment_access_allowed():
-
         return jsonify({
             "success": False,
             "error": "You are not allowed to process enrollment."
         }), 403
 
-    data = request.get_json(
-        silent=True
-    ) or {}
+    data = request.get_json(silent=True) or {}
 
-    session_id = data.get(
-        "session_id"
-    )
-
-    image_data = data.get(
-        "image"
-    )
-
-
-    # -----------------------------------------------------
-    # VALIDATE SESSION
-    # -----------------------------------------------------
+    session_id = data.get("session_id")
+    image_data = data.get("image")
 
     if not session_id:
-
         return jsonify({
             "success": False,
             "error": "Enrollment session is required."
         }), 400
 
-
-    # -----------------------------------------------------
-    # VALIDATE IMAGE
-    # -----------------------------------------------------
-
     if not image_data:
-
         return jsonify({
             "success": False,
             "error": "Image data is required."
         }), 400
 
-
-    # -----------------------------------------------------
-    # GET ENROLLMENT SESSION
-    # -----------------------------------------------------
-
-    enrollment = enrollment_manager.get(
-        session_id
-    )
-
+    enrollment = enrollment_manager.get(session_id)
 
     if enrollment is None:
-
         return jsonify({
             "success": False,
             "error": "Enrollment session not found."
         }), 404
 
-
     try:
-
-        # Remove data URL prefix
         if "," in image_data:
+            image_data = image_data.split(",", 1)[1]
 
-            image_data = image_data.split(
-                ",",
-                1
-            )[1]
-
-
-        # Decode base64 image
         image_bytes = base64.b64decode(
-            image_data
+            image_data,
+            validate=True
         )
-
 
         image_array = np.frombuffer(
             image_bytes,
             dtype=np.uint8
         )
 
-
         frame = cv2.imdecode(
             image_array,
             cv2.IMREAD_COLOR
         )
 
-
         if frame is None:
-
             return jsonify({
                 "success": False,
                 "error": "Unable to decode image."
             }), 400
 
-
-        # Process through existing enrollment engine
-        result = enrollment.process_frame(
-            frame
-        )
-
+        result = enrollment.process_frame(frame)
 
         return jsonify({
             "success": True,
             **result
         })
 
-
     except Exception as error:
-
-        print(
-            "Enrollment processing error:",
-            error
-        )
+        print("Enrollment processing error:", error)
 
         return jsonify({
             "success": False,
@@ -360,15 +312,6 @@ def process_enrollment():
 
 # =========================================================
 # SAVE ENROLLMENT
-#
-# ADMIN:
-#   Creates SQLite student
-#   Creates MySQL student login
-#
-# STUDENT:
-#   Creates SQLite student
-#   Uses EXISTING MySQL login
-#   Links MySQL account to student_id
 # =========================================================
 
 @students_bp.route(
@@ -379,67 +322,30 @@ def process_enrollment():
 def save_enrollment():
 
     if not enrollment_access_allowed():
-
         return jsonify({
             "success": False,
             "error": "You are not allowed to save enrollment."
         }), 403
 
+    data = request.get_json(silent=True) or {}
 
-    data = request.get_json(
-        silent=True
-    ) or {}
+    # -----------------------------------------------------
+    # STUDENT INFORMATION
+    # -----------------------------------------------------
 
+    session_id = data.get("session_id")
 
-    # =====================================================
-    # BASIC STUDENT INFORMATION
-    # =====================================================
+    student_id = data.get("student_id", "").strip()
+    name = data.get("name", "").strip()
+    department = data.get("department", "").strip()
+    course = data.get("course", "").strip()
+    year = data.get("year", "").strip()
+    email = data.get("email", "").strip()
+    phone = data.get("phone", "").strip()
 
-    session_id = data.get(
-        "session_id"
-    )
-
-    student_id = data.get(
-        "student_id",
-        ""
-    ).strip()
-
-    name = data.get(
-        "name",
-        ""
-    ).strip()
-
-    department = data.get(
-        "department",
-        ""
-    ).strip()
-
-    course = data.get(
-        "course",
-        ""
-    ).strip()
-
-    year = data.get(
-        "year",
-        ""
-    ).strip()
-
-    email = data.get(
-        "email",
-        ""
-    ).strip()
-
-    phone = data.get(
-        "phone",
-        ""
-    ).strip()
-
-
-    # =====================================================
-    # ACCOUNT INFORMATION
-    #
-    # Needed only when ADMIN creates a student.
-    # =====================================================
+    # -----------------------------------------------------
+    # ADMIN ACCOUNT INFORMATION
+    # -----------------------------------------------------
 
     account_username = data.get(
         "account_username",
@@ -456,206 +362,135 @@ def save_enrollment():
         ""
     )
 
+    role = session.get("role")
 
-    role = session.get(
-        "role"
-    )
-
-
-    # =====================================================
-    # BASIC VALIDATION
-    # =====================================================
+    # -----------------------------------------------------
+    # VALIDATION
+    # -----------------------------------------------------
 
     if not session_id:
-
         return jsonify({
             "success": False,
             "error": "Enrollment session is required."
         }), 400
 
-
     if not student_id:
-
         return jsonify({
             "success": False,
             "error": "Student ID is required."
         }), 400
 
-
     if not name:
-
         return jsonify({
             "success": False,
             "error": "Student name is required."
         }), 400
 
-
-    # =====================================================
-    # GET ENROLLMENT SESSION
-    # =====================================================
-
-    enrollment = enrollment_manager.get(
-        session_id
-    )
-
+    enrollment = enrollment_manager.get(session_id)
 
     if enrollment is None:
-
         return jsonify({
             "success": False,
             "error": "Enrollment session not found."
         }), 404
 
-
-    # =====================================================
-    # CHECK FACE ENROLLMENT
-    # =====================================================
-
     if not enrollment.is_finished():
-
         return jsonify({
             "success": False,
             "error": "Face enrollment is not complete."
         }), 400
 
-
-    # =====================================================
+    # -----------------------------------------------------
     # ADMIN ACCOUNT VALIDATION
-    # =====================================================
+    # -----------------------------------------------------
 
     if role == "admin":
 
         if not account_username:
-
             return jsonify({
                 "success": False,
-                "error":
-                    "Student login username is required."
+                "error": "Student login username is required."
             }), 400
-
 
         if len(account_password) < 6:
-
             return jsonify({
                 "success": False,
-                "error":
-                    "Student password must contain at least 6 characters."
+                "error": "Student password must contain at least 6 characters."
             }), 400
-
 
         if account_password != account_confirm_password:
-
             return jsonify({
                 "success": False,
-                "error":
-                    "Student passwords do not match."
+                "error": "Student passwords do not match."
             }), 400
 
-
-        # Check MySQL username
         try:
-
-            if username_exists(
-                account_username
-            ):
-
+            if username_exists(account_username):
                 return jsonify({
                     "success": False,
-                    "error":
-                        "Username already exists."
+                    "error": "Username already exists."
                 }), 400
 
         except Exception as error:
-
-            print(
-                "Username check error:",
-                error
-            )
+            print("Username check error:", error)
 
             return jsonify({
                 "success": False,
-                "error":
-                    "Unable to check username."
+                "error": "Unable to check username."
             }), 500
 
-
-    # =====================================================
+    # -----------------------------------------------------
     # STUDENT FIRST-TIME SETUP VALIDATION
-    # =====================================================
+    # -----------------------------------------------------
 
-    if role == "student":
+    elif role == "student":
 
-        # Existing student account should not already
-        # have a linked student ID.
-
-        if session.get(
-            "profile_completed",
-            False
-        ):
-
+        if session.get("profile_completed", False):
             return jsonify({
                 "success": False,
-                "error":
-                    "Student profile is already completed."
+                "error": "Student profile is already completed."
             }), 400
 
+        account_username = session.get("username")
 
-        # The existing MySQL account is used.
-        account_username = session.get(
-            "username"
-        )
+    else:
+        return jsonify({
+            "success": False,
+            "error": "Invalid account role."
+        }), 403
 
+    # -----------------------------------------------------
+    # CHECK STUDENT ID IN TIDB
+    # -----------------------------------------------------
 
-    # =====================================================
-    # CHECK STUDENT ID IN SQLITE
-    # =====================================================
-
-    connection = get_db_connection()
+    connection = None
+    cursor = None
 
     try:
-
+        connection = get_auth_connection()
         cursor = connection.cursor()
 
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT student_id
             FROM students
-            WHERE student_id = ?
+            WHERE student_id = %s
             LIMIT 1
-            """,
-            (student_id,)
-        )
+        """, (student_id,))
 
         existing_student = cursor.fetchone()
 
-    finally:
+        if existing_student is not None:
+            return jsonify({
+                "success": False,
+                "error": "Student ID already exists."
+            }), 400
 
-        connection.close()
+        # -------------------------------------------------
+        # CREATE STUDENT RECORD IN TIDB
+        # -------------------------------------------------
 
-
-    if existing_student is not None:
-
-        return jsonify({
-            "success": False,
-            "error":
-                "Student ID already exists."
-        }), 400
-
-
-    # =====================================================
-    # CREATE SQLITE STUDENT RECORD
-    # =====================================================
-
-    connection = get_db_connection()
-
-    try:
-
-        cursor = connection.cursor()
-
-        cursor.execute(
-            """
-            INSERT INTO students
-            (
+        cursor.execute("""
+            INSERT INTO students (
                 student_id,
                 name,
                 department,
@@ -664,316 +499,146 @@ def save_enrollment():
                 email,
                 phone
             )
-            VALUES
-            (
-                ?,
-                ?,
-                ?,
-                ?,
-                ?,
-                ?,
-                ?
-            )
-            """,
-            (
-                student_id,
-                name,
-                department,
-                course,
-                year,
-                email,
-                phone
-            )
-        )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (
+            student_id,
+            name,
+            department,
+            course,
+            year,
+            email,
+            phone
+        ))
 
         connection.commit()
 
     except Exception as error:
+        if connection:
+            connection.rollback()
 
-        connection.rollback()
-
-        print(
-            "Student database insert error:",
-            error
-        )
+        print("Student database insert error:", error)
 
         return jsonify({
             "success": False,
-            "error":
-                "Unable to create student record."
+            "error": "Unable to create student record."
         }), 500
 
     finally:
+        if cursor:
+            cursor.close()
 
-        connection.close()
-
-
-    # =====================================================
-    # SAVE FACE SAMPLES
-    # =====================================================
-
-    try:
-
-        enrollment.save(
-            student_id
-        )
-
-    except Exception as error:
-
-        print(
-            "Face enrollment save error:",
-            error
-        )
-
-
-        # Delete face samples
-        try:
-
-            delete_student_samples(
-                student_id
-            )
-
-        except Exception:
-            pass
-
-
-        # Delete SQLite student
-        connection = get_db_connection()
-
-        try:
-
-            cursor = connection.cursor()
-
-            cursor.execute(
-                """
-                DELETE FROM students
-                WHERE student_id = ?
-                """,
-                (student_id,)
-            )
-
-            connection.commit()
-
-        finally:
-
+        if connection:
             connection.close()
 
+    # -----------------------------------------------------
+    # SAVE FACE SAMPLES IN TIDB
+    # -----------------------------------------------------
+
+    try:
+        enrollment.save(student_id)
+
+    except Exception as error:
+        print("Face enrollment save error:", error)
+
+        try:
+            cleanup_student_data(student_id)
+        except Exception as cleanup_error:
+            print("Student cleanup error:", cleanup_error)
 
         return jsonify({
             "success": False,
-            "error":
-                "Unable to save face enrollment."
+            "error": "Unable to save face enrollment."
         }), 500
 
-
-    # =====================================================
-    # ADMIN CREATES NEW MYSQL STUDENT ACCOUNT
-    # =====================================================
+    # -----------------------------------------------------
+    # CREATE ADMIN-ASSIGNED STUDENT LOGIN
+    # -----------------------------------------------------
 
     if role == "admin":
 
         created_user_id = None
 
         try:
-
             password_hash = generate_password_hash(
                 account_password
             )
-
 
             created_user_id = create_student_account(
                 account_username,
                 password_hash
             )
 
-
             complete_student_account(
                 created_user_id,
                 student_id
             )
 
-
         except Exception as error:
+            print("Student login account creation error:", error)
 
-            print(
-                "Student login account creation error:",
-                error
-            )
+            try:
+                cleanup_student_data(student_id)
+            except Exception as cleanup_error:
+                print("Student cleanup error:", cleanup_error)
 
-
-            # ---------------------------------------------
-            # MYSQL CLEANUP
-            # ---------------------------------------------
-
+            # Remove partially created account if necessary.
             if created_user_id is not None:
+                from database.mysql_auth import delete_user_by_id
 
                 try:
-
-                    delete_user_by_id(
-                        created_user_id
-                    )
-
+                    delete_user_by_id(created_user_id)
                 except Exception as cleanup_error:
-
-                    print(
-                        "MySQL cleanup error:",
-                        cleanup_error
-                    )
-
-
-            # ---------------------------------------------
-            # FACE CLEANUP
-            # ---------------------------------------------
-
-            try:
-
-                delete_student_samples(
-                    student_id
-                )
-
-            except Exception:
-                pass
-
-
-            # ---------------------------------------------
-            # SQLITE CLEANUP
-            # ---------------------------------------------
-
-            connection = get_db_connection()
-
-            try:
-
-                cursor = connection.cursor()
-
-                cursor.execute(
-                    """
-                    DELETE FROM students
-                    WHERE student_id = ?
-                    """,
-                    (student_id,)
-                )
-
-                connection.commit()
-
-            finally:
-
-                connection.close()
-
+                    print("User cleanup error:", cleanup_error)
 
             return jsonify({
                 "success": False,
-                "error":
-                    "Unable to create student login account."
+                "error": "Unable to create student login account."
             }), 500
 
-
-    # =====================================================
-    # STUDENT USES EXISTING MYSQL ACCOUNT
-    # =====================================================
+    # -----------------------------------------------------
+    # LINK EXISTING STUDENT LOGIN
+    # -----------------------------------------------------
 
     elif role == "student":
 
         try:
-
             complete_student_account(
                 session["user_id"],
                 student_id
             )
 
         except Exception as error:
-
-            print(
-                "Student account linking error:",
-                error
-            )
-
-
-            # ---------------------------------------------
-            # FACE CLEANUP
-            # ---------------------------------------------
+            print("Student account linking error:", error)
 
             try:
-
-                delete_student_samples(
-                    student_id
-                )
-
-            except Exception:
-                pass
-
-
-            # ---------------------------------------------
-            # SQLITE CLEANUP
-            # ---------------------------------------------
-
-            connection = get_db_connection()
-
-            try:
-
-                cursor = connection.cursor()
-
-                cursor.execute(
-                    """
-                    DELETE FROM students
-                    WHERE student_id = ?
-                    """,
-                    (student_id,)
-                )
-
-                connection.commit()
-
-            finally:
-
-                connection.close()
-
+                cleanup_student_data(student_id)
+            except Exception as cleanup_error:
+                print("Student cleanup error:", cleanup_error)
 
             return jsonify({
                 "success": False,
-                "error":
-                    "Unable to link student account."
+                "error": "Unable to link student account."
             }), 500
 
-
-        # -------------------------------------------------
-        # UPDATE CURRENT SESSION
-        # -------------------------------------------------
-
         session["student_id"] = student_id
-
         session["profile_completed"] = True
 
-
-    # =====================================================
+    # -----------------------------------------------------
     # REMOVE ENROLLMENT SESSION
-    # =====================================================
+    # -----------------------------------------------------
 
-    enrollment_manager.remove(
-        session_id
-    )
+    enrollment_manager.remove(session_id)
 
-
-    # =====================================================
+    # -----------------------------------------------------
     # SUCCESS
-    # =====================================================
+    # -----------------------------------------------------
 
     return jsonify({
-
         "success": True,
-
-        "message":
-            "Student registered successfully.",
-
-        "student_id":
-            student_id,
-
-        "username":
-            account_username,
-
-        "redirect":
-            url_for(
-                "auth.student_dashboard"
-            )
-
+        "message": "Student registered successfully.",
+        "student_id": student_id,
+        "username": account_username,
+        "redirect": url_for("auth.student_dashboard")
     })
 
 
@@ -981,22 +646,18 @@ def save_enrollment():
 # STUDENT PROFILE
 # =========================================================
 
-@students_bp.route(
-    "/<student_id>"
-)
+@students_bp.route("/<student_id>")
 @login_required
-def student_profile(
-    student_id
-):
+def student_profile(student_id):
 
-    connection = get_db_connection()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+        cursor = connection.cursor(dictionary=True)
 
-        cursor = connection.cursor()
-
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT
                 student_id,
                 name,
@@ -1007,44 +668,30 @@ def student_profile(
                 phone,
                 created_at
             FROM students
-            WHERE student_id = ?
+            WHERE student_id = %s
             LIMIT 1
-            """,
-            (student_id,)
-        )
+        """, (student_id,))
 
         student = cursor.fetchone()
 
+    except Exception as error:
+        print("Student profile database error:", error)
+        return "Unable to load student profile.", 500
+
     finally:
+        if cursor:
+            cursor.close()
 
-        connection.close()
-
+        if connection:
+            connection.close()
 
     if student is None:
+        return "Student not found.", 404
 
-        return (
-            "Student not found.",
-            404
-        )
+    if session.get("role") == "student":
 
-
-    # -----------------------------------------------------
-    # STUDENT CAN ONLY VIEW OWN PROFILE
-    # -----------------------------------------------------
-
-    if session.get(
-        "role"
-    ) == "student":
-
-        if session.get(
-            "student_id"
-        ) != student_id:
-
-            return (
-                "Access denied.",
-                403
-            )
-
+        if session.get("student_id") != student_id:
+            return "Access denied.", 403
 
     return render_template(
         "student_profile.html",
@@ -1062,148 +709,70 @@ def student_profile(
     methods=["POST"]
 )
 @admin_required
-def delete_student(
-    student_id
-):
+def delete_student(student_id):
 
     student_id = student_id.strip()
 
-
     if not student_id:
+        return redirect(url_for("students.student_list"))
 
-        return redirect(
-            url_for(
-                "students.student_list"
-            )
-        )
-
-
-    # -----------------------------------------------------
-    # CHECK STUDENT
-    # -----------------------------------------------------
-
-    connection = get_db_connection()
+    connection = None
+    cursor = None
 
     try:
-
+        connection = get_auth_connection()
         cursor = connection.cursor()
 
-        cursor.execute(
-            """
+        # Verify student exists.
+        cursor.execute("""
             SELECT student_id
             FROM students
-            WHERE student_id = ?
+            WHERE student_id = %s
             LIMIT 1
-            """,
-            (student_id,)
-        )
+        """, (student_id,))
 
         student = cursor.fetchone()
 
-    finally:
+        if student is None:
+            return redirect(url_for("students.student_list"))
 
-        connection.close()
-
-
-    if student is None:
-
-        return redirect(
-            url_for(
-                "students.student_list"
-            )
-        )
-
-
-    # -----------------------------------------------------
-    # DELETE SQLITE DATA
-    # -----------------------------------------------------
-
-    connection = get_db_connection()
-
-    try:
-
-        cursor = connection.cursor()
-
-
-        # Attendance records
-        cursor.execute(
-            """
+        # Delete related records from the same TiDB database.
+        cursor.execute("""
             DELETE FROM attendance
-            WHERE student_id = ?
-            """,
-            (student_id,)
-        )
+            WHERE student_id = %s
+        """, (student_id,))
 
-
-        # Face samples
-        cursor.execute(
-            """
+        cursor.execute("""
             DELETE FROM face_samples
-            WHERE student_id = ?
-            """,
-            (student_id,)
-        )
+            WHERE student_id = %s
+        """, (student_id,))
 
-
-        # Student record
-        cursor.execute(
-            """
+        cursor.execute("""
             DELETE FROM students
-            WHERE student_id = ?
-            """,
-            (student_id,)
-        )
+            WHERE student_id = %s
+        """, (student_id,))
 
+        cursor.execute("""
+            DELETE FROM users
+            WHERE student_id = %s
+              AND role = 'student'
+        """, (student_id,))
 
         connection.commit()
 
+        print(f"Student deleted successfully: {student_id}")
 
     except Exception as error:
+        if connection:
+            connection.rollback()
 
-        connection.rollback()
-
-        print(
-            "SQLite student deletion error:",
-            error
-        )
-
-        return redirect(
-            url_for(
-                "students.student_list"
-            )
-        )
+        print("Student deletion error:", error)
 
     finally:
+        if cursor:
+            cursor.close()
 
-        connection.close()
+        if connection:
+            connection.close()
 
-
-    # -----------------------------------------------------
-    # DELETE MYSQL STUDENT LOGIN
-    # -----------------------------------------------------
-
-    try:
-
-        delete_student_account(
-            student_id
-        )
-
-    except Exception as error:
-
-        print(
-            "MySQL student account deletion error:",
-            error
-        )
-
-
-    print(
-        f"Student deleted successfully: "
-        f"{student_id}"
-    )
-
-
-    return redirect(
-        url_for(
-            "students.student_list"
-        )
-    )
+    return redirect(url_for("students.student_list"))

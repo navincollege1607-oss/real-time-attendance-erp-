@@ -1,11 +1,5 @@
-import os
 
-import mysql.connector
-
-from dotenv import load_dotenv
-
-
-load_dotenv()
+from database.db import get_db_connection
 
 
 # ============================================================
@@ -13,31 +7,13 @@ load_dotenv()
 # ============================================================
 
 def get_auth_connection():
+    """
+    Uses the central TiDB database connection.
 
-    return mysql.connector.connect(
-        host=os.getenv(
-            "MYSQL_HOST",
-            "localhost"
-        ),
-        port=int(
-            os.getenv(
-                "MYSQL_PORT",
-                "3306"
-            )
-        ),
-        user=os.getenv(
-            "MYSQL_USER",
-            "root"
-        ),
-        password=os.getenv(
-            "MYSQL_PASSWORD",
-            ""
-        ),
-        database=os.getenv(
-            "MYSQL_DATABASE",
-            "attendance_login"
-        )
-    )
+    SSL verification, host, port, credentials and database
+    configuration are managed by database/db.py.
+    """
+    return get_db_connection()
 
 
 # ============================================================
@@ -46,12 +22,15 @@ def get_auth_connection():
 
 def get_user_by_username(username):
 
-    connection = get_auth_connection()
-    cursor = connection.cursor(
-        dictionary=True
-    )
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+
+        cursor = connection.cursor(
+            dictionary=True
+        )
 
         cursor.execute(
             """
@@ -73,9 +52,11 @@ def get_user_by_username(username):
         return cursor.fetchone()
 
     finally:
+        if cursor:
+            cursor.close()
 
-        cursor.close()
-        connection.close()
+        if connection:
+            connection.close()
 
 
 # ============================================================
@@ -84,12 +65,15 @@ def get_user_by_username(username):
 
 def get_user_by_id(user_id):
 
-    connection = get_auth_connection()
-    cursor = connection.cursor(
-        dictionary=True
-    )
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+
+        cursor = connection.cursor(
+            dictionary=True
+        )
 
         cursor.execute(
             """
@@ -111,9 +95,11 @@ def get_user_by_id(user_id):
         return cursor.fetchone()
 
     finally:
+        if cursor:
+            cursor.close()
 
-        cursor.close()
-        connection.close()
+        if connection:
+            connection.close()
 
 
 # ============================================================
@@ -122,10 +108,13 @@ def get_user_by_id(user_id):
 
 def username_exists(username):
 
-    connection = get_auth_connection()
-    cursor = connection.cursor()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+
+        cursor = connection.cursor()
 
         cursor.execute(
             """
@@ -140,9 +129,11 @@ def username_exists(username):
         return cursor.fetchone() is not None
 
     finally:
+        if cursor:
+            cursor.close()
 
-        cursor.close()
-        connection.close()
+        if connection:
+            connection.close()
 
 
 # ============================================================
@@ -154,10 +145,13 @@ def create_student_account(
     password_hash
 ):
 
-    connection = get_auth_connection()
-    cursor = connection.cursor()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+
+        cursor = connection.cursor()
 
         cursor.execute(
             """
@@ -189,15 +183,17 @@ def create_student_account(
         return cursor.lastrowid
 
     except Exception:
-
-        connection.rollback()
+        if connection:
+            connection.rollback()
 
         raise
 
     finally:
+        if cursor:
+            cursor.close()
 
-        cursor.close()
-        connection.close()
+        if connection:
+            connection.close()
 
 
 # ============================================================
@@ -209,10 +205,13 @@ def complete_student_account(
     student_id
 ):
 
-    connection = get_auth_connection()
-    cursor = connection.cursor()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+
+        cursor = connection.cursor()
 
         cursor.execute(
             """
@@ -233,15 +232,17 @@ def complete_student_account(
         connection.commit()
 
     except Exception:
-
-        connection.rollback()
+        if connection:
+            connection.rollback()
 
         raise
 
     finally:
+        if cursor:
+            cursor.close()
 
-        cursor.close()
-        connection.close()
+        if connection:
+            connection.close()
 
 
 # ============================================================
@@ -250,10 +251,13 @@ def complete_student_account(
 
 def delete_user_by_id(user_id):
 
-    connection = get_auth_connection()
-    cursor = connection.cursor()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+
+        cursor = connection.cursor()
 
         cursor.execute(
             """
@@ -266,37 +270,36 @@ def delete_user_by_id(user_id):
         connection.commit()
 
     except Exception:
-
-        connection.rollback()
+        if connection:
+            connection.rollback()
 
         raise
 
     finally:
+        if cursor:
+            cursor.close()
 
-        cursor.close()
-        connection.close()
+        if connection:
+            connection.close()
 
 
 # ============================================================
 # DELETE STUDENT LOGIN ACCOUNT
 # ============================================================
 #
-# IMPORTANT:
-# This deletes ONLY accounts where:
-#     role = 'student'
-#
+# Deletes ONLY accounts where role = 'student'.
 # Admin accounts cannot be deleted by this function.
-#
-# It is used when an admin removes a student from
-# the Attendance ERP system.
 # ============================================================
 
 def delete_student_account(student_id):
 
-    connection = get_auth_connection()
-    cursor = connection.cursor()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+
+        cursor = connection.cursor()
 
         cursor.execute(
             """
@@ -311,15 +314,17 @@ def delete_student_account(student_id):
         connection.commit()
 
     except Exception:
-
-        connection.rollback()
+        if connection:
+            connection.rollback()
 
         raise
 
     finally:
+        if cursor:
+            cursor.close()
 
-        cursor.close()
-        connection.close()
+        if connection:
+            connection.close()
 
 
 # ============================================================
@@ -331,10 +336,13 @@ def create_admin_account(
     password_hash
 ):
 
-    connection = get_auth_connection()
-    cursor = connection.cursor()
+    connection = None
+    cursor = None
 
     try:
+        connection = get_auth_connection()
+
+        cursor = connection.cursor()
 
         cursor.execute(
             """
@@ -366,12 +374,14 @@ def create_admin_account(
         return cursor.lastrowid
 
     except Exception:
-
-        connection.rollback()
+        if connection:
+            connection.rollback()
 
         raise
 
     finally:
+        if cursor:
+            cursor.close()
 
-        cursor.close()
-        connection.close()
+        if connection:
+            connection.close()

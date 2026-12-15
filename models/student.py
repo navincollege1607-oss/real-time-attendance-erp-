@@ -1,5 +1,10 @@
+
 from database.db import get_db_connection
 
+
+# =========================================================
+# CREATE STUDENT
+# =========================================================
 
 def create_student(
     student_id,
@@ -12,16 +17,19 @@ def create_student(
     face_image
 ):
     """
-    Add a new student to the database.
+    Add a new student to the TiDB database.
     """
 
-    connection = get_db_connection()
+    connection = None
+    cursor = None
 
     try:
-        connection.execute(
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
             """
-            INSERT INTO students
-            (
+            INSERT INTO students (
                 student_id,
                 name,
                 department,
@@ -31,7 +39,7 @@ def create_student(
                 phone,
                 face_image
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 student_id,
@@ -50,49 +58,107 @@ def create_student(
         return True
 
     except Exception as error:
-        print("❌ Error creating student:", error)
+
+        if connection:
+            connection.rollback()
+
+        print("Error creating student:", error)
+
         return False
 
     finally:
-        connection.close()
 
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+# =========================================================
+# GET STUDENT BY ID
+# =========================================================
 
 def get_student_by_id(student_id):
     """
-    Get a student using their student ID.
+    Retrieve a student using their student ID.
+    Returns a dictionary or None.
     """
 
-    connection = get_db_connection()
+    connection = None
+    cursor = None
 
-    student = connection.execute(
-        """
-        SELECT *
-        FROM students
-        WHERE student_id = ?
-        """,
-        (student_id,)
-    ).fetchone()
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
 
-    connection.close()
+        cursor.execute(
+            """
+            SELECT *
+            FROM students
+            WHERE student_id = %s
+            """,
+            (student_id,)
+        )
 
-    return student
+        student = cursor.fetchone()
 
+        return student
+
+    except Exception as error:
+
+        print("Error retrieving student:", error)
+
+        return None
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+# =========================================================
+# GET ALL STUDENTS
+# =========================================================
 
 def get_all_students():
     """
-    Get all registered students.
+    Retrieve all registered students.
+    Returns a list of dictionaries.
     """
 
-    connection = get_db_connection()
+    connection = None
+    cursor = None
 
-    students = connection.execute(
-        """
-        SELECT *
-        FROM students
-        ORDER BY created_at DESC
-        """
-    ).fetchall()
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
 
-    connection.close()
+        cursor.execute(
+            """
+            SELECT *
+            FROM students
+            ORDER BY created_at DESC
+            """
+        )
 
-    return students
+        students = cursor.fetchall()
+
+        return students
+
+    except Exception as error:
+
+        print("Error retrieving students:", error)
+
+        return []
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
