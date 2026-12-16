@@ -1,570 +1,125 @@
 
 {% extends "base.html" %}
 
-{% block title %}
-Face Recognition | Attendance ERP
-{% endblock %}
+{% block title %}Live Face Recognition{% endblock %}
 
 {% block content %}
 
-<!-- PAGE HEADER -->
 <div class="page-header">
-
     <div>
-        <h1>Face Recognition</h1>
-        <p>Real-time face recognition and attendance</p>
+        <h1>Live Face Recognition</h1>
+        <p>Browser-based attendance camera</p>
     </div>
-
-    <span class="status-badge" id="systemBadge">
-        ● System Ready
-    </span>
-
+    <span class="status-badge" id="systemBadge">System Ready</span>
 </div>
 
-
-<!-- MAIN RECOGNITION CARD -->
 <div class="recognition-main-card">
 
-    <div class="recognition-main-icon">
-        ◉
-    </div>
+    <div style="width:100%;max-width:720px;margin:auto;">
 
-    <h2>
-        Live Face Recognition
-    </h2>
+        <video
+            id="camera"
+            autoplay
+            playsinline
+            muted
+            style="width:100%;background:#111;border-radius:12px;min-height:300px;object-fit:cover;">
+        </video>
 
-    <p class="recognition-description">
-        Start the real-time recognition system to detect registered
-        students and automatically mark their attendance.
-    </p>
+        <canvas id="frameCanvas" hidden></canvas>
 
+        <div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;">
 
-    <!-- AI TECHNOLOGY -->
-    <div class="ai-system-card">
+            <button
+                id="startButton"
+                class="primary-button"
+                type="button">
+                Start Camera
+            </button>
 
-        <div class="ai-system-title">
-            AI Recognition Pipeline
-        </div>
-
-        <div class="ai-system-items">
-
-            <div class="ai-item">
-                <span class="ai-icon">◉</span>
-                <div>
-                    <strong>Face Detection</strong>
-                    <small>MediaPipe</small>
-                </div>
-            </div>
-
-            <div class="ai-item">
-                <span class="ai-icon">◆</span>
-                <div>
-                    <strong>Face Recognition</strong>
-                    <small>SFace</small>
-                </div>
-            </div>
-
-            <div class="ai-item">
-                <span class="ai-icon">✓</span>
-                <div>
-                    <strong>Liveness Detection</strong>
-                    <small>Blink + Movement</small>
-                </div>
-            </div>
-
-            <div class="ai-item">
-                <span class="ai-icon">▣</span>
-                <div>
-                    <strong>Attendance</strong>
-                    <small>SQLite Database</small>
-                </div>
-            </div>
+            <button
+                id="stopButton"
+                class="primary-button"
+                type="button"
+                disabled>
+                Stop Camera
+            </button>
 
         </div>
 
-    </div>
-
-
-    <!-- CONTROL BUTTONS -->
-    <div class="recognition-controls">
-
-        <!-- START BUTTON -->
-        <button
-            type="button"
-            id="startButton"
-            class="primary-button recognition-start-button"
-            onclick="startRecognition()"
-        >
-            ◉ Start Face Recognition
-        </button>
-
-
-        <!-- STOP BUTTON -->
-        <button
-            type="button"
-            id="stopButton"
-            class="primary-button recognition-stop-button"
-            onclick="stopRecognition()"
-            disabled
-        >
-            ■ Stop Live Attendance
-        </button>
-
-    </div>
-
-
-    <!-- STATUS -->
-    <div
-        id="status"
-        class="recognition-status"
-        aria-live="polite"
-    >
-        <span class="status-dot"></span>
-        System ready — click the button to launch recognition.
-    </div>
-
-
-    <div class="recognition-note">
-        The recognition camera will open in a separate desktop window.
-        Stopping recognition will not stop the ERP server.
-    </div>
-
-</div>
-
-
-<!-- HOW IT WORKS -->
-<div class="dashboard-section">
-
-    <h2>How It Works</h2>
-
-    <div class="recognition-steps">
-
-        <div class="recognition-step">
-
-            <div class="step-number">
-                1
-            </div>
-
-            <div>
-                <strong>Start Recognition</strong>
-                <p>
-                    Launch the real-time camera recognition system.
-                </p>
-            </div>
-
-        </div>
-
-
-        <div class="recognition-step">
-
-            <div class="step-number">
-                2
-            </div>
-
-            <div>
-                <strong>Detect & Verify</strong>
-                <p>
-                    The system detects a face and verifies the person
-                    using face recognition and liveness detection.
-                </p>
-            </div>
-
-        </div>
-
-
-        <div class="recognition-step">
-
-            <div class="step-number">
-                3
-            </div>
-
-            <div>
-                <strong>Mark Attendance</strong>
-                <p>
-                    Once the student is verified, attendance is recorded
-                    in the database.
-                </p>
-            </div>
-
-        </div>
+        <p id="status" style="margin-top:15px;">
+            Camera is ready.
+        </p>
 
     </div>
 
 </div>
-
 
 <script>
-
-// ============================================================
-// ELEMENTS
-// ============================================================
-
+const video = document.getElementById("camera");
+const canvas = document.getElementById("frameCanvas");
 const startButton = document.getElementById("startButton");
-
 const stopButton = document.getElementById("stopButton");
-
 const statusBox = document.getElementById("status");
+const badge = document.getElementById("systemBadge");
 
-const systemBadge = document.getElementById("systemBadge");
-
-
-// ============================================================
-// URLS
-// ============================================================
-
-const START_URL =
-    "{{ url_for('attendance.start_recognition') }}";
-
-const STOP_URL =
-    "{{ url_for('attendance.stop_recognition') }}";
-
-const STATUS_URL =
-    "{{ url_for('attendance.recognition_status') }}";
-
-
-// ============================================================
-// POLLING
-// ============================================================
-
-let recognitionRunning = false;
-
-let stopPending = false;
-
-let statusMessage = "";
-
-let pollingInterval = null;
-
-
-// ============================================================
-// UPDATE STATUS MESSAGE
-// ============================================================
-
-function updateStatus(message, type = "normal") {
-
-    statusBox.replaceChildren();
-
-    const dot = document.createElement("span");
-
-    dot.className = "status-dot";
-
-    if (type === "error") {
-        dot.classList.add("error");
-    }
-
-    if (type === "running") {
-        dot.classList.add("running");
-    }
-
-    const text = document.createTextNode(message);
-
-    statusBox.appendChild(dot);
-
-    statusBox.appendChild(text);
-
-}
-
-
-// ============================================================
-// UPDATE INTERFACE
-// ============================================================
-
-function updateRecognitionUI(running) {
-
-    recognitionRunning = running;
-
-    startButton.disabled = running || stopPending;
-
-    stopButton.disabled = !running || stopPending;
-
-
-    if (running) {
-
-        startButton.innerText =
-            "Recognition Running";
-
-        stopButton.innerText =
-            "■ Stop Live Attendance";
-
-        systemBadge.innerText =
-            "● Recognition Active";
-
-        updateStatus(
-            "Recognition is running — camera window is active.",
-            "running"
-        );
-
-    }
-
-    else {
-
-        startButton.innerText =
-            "◉ Start Face Recognition";
-
-        stopButton.innerText =
-            "■ Stop Live Attendance";
-
-        systemBadge.innerText =
-            "● System Ready";
-
-        updateStatus(
-            statusMessage ||
-            "Recognition stopped. System ready for another session."
-        );
-
-    }
-
-}
-
-
-// ============================================================
-// CHECK RECOGNITION STATUS
-// ============================================================
-
-async function checkRecognitionStatus() {
-
-    try {
-
-        const response = await fetch(
-            STATUS_URL,
-            {
-                method: "GET",
-                cache: "no-store"
-            }
-        );
-
-        if (!response.ok) {
-
-            throw new Error(
-                "Could not retrieve recognition status."
-            );
-
-        }
-
-        const data = await response.json();
-
-        const running = Boolean(data.running);
-
-        if (!running && stopPending) {
-
-            stopPending = false;
-
-            statusMessage =
-                "Camera closed successfully. ERP server is still running.";
-
-            updateRecognitionUI(false);
-
-            return;
-
-        }
-
-        if (running && stopPending) {
-
-            startButton.disabled = true;
-
-            stopButton.disabled = true;
-
-            return;
-
-        }
-
-        if (running !== recognitionRunning) {
-
-            updateRecognitionUI(running);
-
-        }
-
-    }
-
-    catch (error) {
-
-        console.error(
-            "Recognition status error:",
-            error
-        );
-
-        if (!recognitionRunning && !stopPending) {
-
-            updateStatus(
-                "Unable to check recognition status. Please refresh the page.",
-                "error"
-            );
-
-        }
-
-    }
-
-}
-
-
-// ============================================================
-// START RECOGNITION
-// ============================================================
+let cameraStream = null;
 
 async function startRecognition() {
-
-    startButton.disabled = true;
-
-    stopButton.disabled = true;
-
-    startButton.innerText =
-        "Starting Recognition...";
-
-    statusMessage = "";
-
-    updateStatus(
-        "Launching face recognition system..."
-    );
-
     try {
+        statusBox.textContent = "Requesting camera permission...";
 
-        const response = await fetch(
-            START_URL,
-            {
-                method: "POST"
-            }
-        );
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: "user",
+                width: { ideal: 640 },
+                height: { ideal: 480 }
+            },
+            audio: false
+        });
 
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-
-            throw new Error(
-                data.message ||
-                "Could not start recognition."
-            );
-
-        }
-
-        statusMessage =
-            "Recognition started successfully.";
-
-        updateStatus(
-            "Recognition started — waiting for camera process.",
-            "running"
-        );
-
-        await checkRecognitionStatus();
-
-    }
-
-    catch (error) {
-
-        console.error(
-            "Start recognition error:",
-            error
-        );
-
-        statusMessage = "";
-
-        updateRecognitionUI(false);
-
-        updateStatus(
-            error.message ||
-            "Could not start face recognition.",
-            "error"
-        );
-
-    }
-
-}
-
-
-// ============================================================
-// STOP RECOGNITION
-// ============================================================
-
-async function stopRecognition() {
-
-    if (!recognitionRunning || stopPending) {
-        return;
-    }
-
-    stopPending = true;
-
-    startButton.disabled = true;
-
-    stopButton.disabled = true;
-
-    stopButton.innerText =
-        "Stopping Camera...";
-
-    updateStatus(
-        "Stop request sent. Waiting for camera cleanup..."
-    );
-
-    try {
-
-        const response = await fetch(
-            STOP_URL,
-            {
-                method: "POST"
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-
-            throw new Error(
-                data.message ||
-                "Could not stop recognition."
-            );
-
-        }
-
-        updateStatus(
-            "Stop request received. Closing camera and OpenCV windows..."
-        );
-
-        // Status polling will detect when the process exits.
-
-    }
-
-    catch (error) {
-
-        console.error(
-            "Stop recognition error:",
-            error
-        );
-
-        stopPending = false;
-
-        stopButton.disabled = false;
+        video.srcObject = cameraStream;
+        await video.play();
 
         startButton.disabled = true;
+        stopButton.disabled = false;
 
-        stopButton.innerText =
-            "■ Stop Live Attendance";
+        badge.textContent = "Camera Active";
+        statusBox.textContent =
+            "Camera is running in your browser.";
 
-        updateStatus(
-            error.message ||
-            "Could not stop recognition.",
-            "error"
-        );
+    } catch (error) {
+        console.error(error);
 
+        statusBox.textContent =
+            "Camera error: " + error.message;
+
+        badge.textContent = "Camera Error";
     }
-
 }
 
-
-// ============================================================
-// INITIALIZE PAGE
-// ============================================================
-
-document.addEventListener(
-    "DOMContentLoaded",
-    function() {
-
-        checkRecognitionStatus();
-
-        pollingInterval = setInterval(
-            checkRecognitionStatus,
-            2000
-        );
-
+function stopRecognition() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
     }
-);
 
+    video.srcObject = null;
+
+    startButton.disabled = false;
+    stopButton.disabled = true;
+
+    badge.textContent = "System Ready";
+    statusBox.textContent = "Camera stopped.";
+}
+
+startButton.addEventListener("click", startRecognition);
+stopButton.addEventListener("click", stopRecognition);
+
+window.addEventListener("beforeunload", () => {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+    }
+});
 </script>
 
 {% endblock %}
